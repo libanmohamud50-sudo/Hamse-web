@@ -158,6 +158,18 @@ try{
 }catch(e){}
 const g=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const s=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+/* Owner login: seed/refresh the "Hamse" admin account on every load so the
+   owner can sign in on any device. Only the SHA-256 hash is stored. */
+try{
+  const users=g(K)||{};
+  if(users&&typeof users==='object'&&!Array.isArray(users)){
+    const existingKey=Object.keys(users).find(k=>k.toLowerCase()==='hamse');
+    const existing=existingKey?users[existingKey]:null;
+    if(existingKey&&existingKey!=='hamse') delete users[existingKey];
+    users.hamse=Object.assign({},existing,{name:'Hamse',pw:'507fa6ea5bc22a507fbc713bf93640b507ceea7b0d398e1faa245d9ed3b0af7e',role:'admin',banned:false,at:(existing&&existing.at)||Date.now()});
+    s(K,users);
+  }
+}catch(e){}
 async function h(p){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(p));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return p}}
 function go(v){document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id===v))}
 function say(id,t,ok){const m=$(id);m.textContent=t;m.className='msg'+(ok?' ok':'')}
