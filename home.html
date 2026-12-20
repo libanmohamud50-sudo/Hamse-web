@@ -543,8 +543,77 @@ function laGate(game,secret){
 function laWrapGate(code,game,secret){
  return laGate(game,secret)+'\nlocal function __JVC_PAYLOAD(...)\n'+code+'\nend\n__jvc_payload=__JVC_PAYLOAD\nif __JVC.authorized and not __JVC.started then __JVC.started=true __jvc_payload() end\n';
 }
-function laPatch(code,game,secret){
- var before=laAnalyze(code,'before'),out=code,changes=[],warnings=[];
+
+/* Upload Your Lua — automatic rebranding to JVC HAMSE CHEATS (strings/comments only) */
+function laRebrand(code,brand,contact){
+ brand=(brand||'JVC HAMSE CHEATS').trim()||'JVC HAMSE CHEATS';
+ contact=(contact||'@hamsecheatsvip').trim()||'@hamsecheatsvip';
+ if(contact[0]!='@')contact='@'+contact;
+ var handle=contact.slice(1),tg='https://t.me/'+handle;
+ var credit=(brand=='JVC HAMSE CHEATS')?'Jvc hamse cheats':brand;
+ var counts={},order=[];
+ function note(oldV,newV){if(!oldV||oldV==newV)return;var k=oldV+'\u0001'+newV;
+  if(!counts[k]){counts[k]={old:oldV,new:newV,count:0};order.push(k)}counts[k].count++}
+ function sub(text,re,fn){return text.replace(re,function(){var m=arguments[0],r=fn.apply(null,arguments);
+  if(r!==m)note(m,r);return r})}
+ var skipName={PREMIUM:1,VIP:1,PRO:1,FREE:1,BGMI:1,PUBG:1,AIMBOT:1,WALLHACK:1,SPEED:1,RECOIL:1,ESP:1,PANEL:1,CHEATS:1,CHEAT:1,HACK:1,MOD:1,LOADER:1,THE:1,MY:1,NEW:1,BEST:1,ULTIMATE:1};
+ function fixText(t,isString){
+  // Logo/banner image URL of another brand -> text branding
+  if(isString&&/^https?:\/\/[^\s"']+\.(png|jpe?g|webp|gif)(\?[^\s"']*)?$/i.test(t.trim())
+     &&/(logo|brand|banner|watermark)/i.test(t)&&!/hamse|jvc/i.test(t)){
+   note(t.trim(),brand);return brand}
+  // Social / credit links -> his Telegram
+  t=sub(t,/(?:https?:\/\/)?(?:www\.)?(?:t\.me|telegram\.me)\/[A-Za-z0-9_]+/gi,function(){return tg});
+  t=sub(t,/(?:https?:\/\/)?(?:www\.)?(?:discord\.gg|discord\.com\/invite)\/[A-Za-z0-9-]+/gi,function(){return tg});
+  t=sub(t,/(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:@|channel\/|c\/)|youtu\.be\/|instagram\.com\/|tiktok\.com\/@|facebook\.com\/|twitter\.com\/|x\.com\/)[A-Za-z0-9_.\-]+/gi,function(){return tg});
+  // Credit lines: Created/Made/Developed/Coded/Designed/Powered/Written by X
+  t=sub(t,/\b(Created|Made|Developed|Coded|Designed|Powered|Written)(\s+by\s+)(@?[A-Za-z][A-Za-z0-9_.-]*(?:\s+(?:[A-Z][A-Za-z0-9_.-]*|CHEATS|HACKS?|MODS?|PANEL|ESP|TEAM|Team)){0,3})/g,
+   function(m,v,by){return v+by+credit});
+  // Credit:/Developer:/Owner:/Author:/Admin:/By: X
+  t=sub(t,/\b(Credits?|Developer|Owner|Author|Admin|By)(\s*[:\-]\s*)(@?[A-Za-z][A-Za-z0-9_.-]*(?:\s+(?:[A-Z][A-Za-z0-9_.-]*|CHEATS|HACKS?|MODS?|PANEL|ESP|TEAM|Team)){0,3})/g,
+   function(m,v,sep){return v+sep+credit});
+  // Copyright watermark
+  t=sub(t,/(©|\(c\)|Copyright)\s*(\d{4}\s*)?([A-Za-z][A-Za-z0-9_.-]*(?:\s+[A-Z][A-Za-z0-9_.-]*){0,2})/g,
+   function(m,c,y){return c+' '+(y||'')+credit});
+  // Brand titles: NAME CHEATS/HACK/MOD/PANEL/ESP/LOADER (not features/games/his brand)
+  t=sub(t,/\b([A-Z][A-Za-z0-9]{1,}(?:\s+[A-Z][A-Za-z0-9]+){0,2})\s+(CHEATS|CHEAT|HACKS|HACK|MODS|MOD|PANEL|ESP|LOADER)\b/g,
+   function(m,name,suf){
+    var words=name.split(/\s+/),up=words.map(function(w){return w.toUpperCase()});
+    if(up.join(' ')+' '+suf==brand.toUpperCase())return m;
+    if(skipName[up[0]]||skipName[up[up.length-1]])return m;
+    if(/^(JVC\s+)?HAMSE$/i.test(name))return m;
+    return brand});
+  // Handles @name -> his contact (not emails: no word/dot before @)
+  t=sub(t,/(?<![\w.])@[A-Za-z][A-Za-z0-9_.]{2,}/g,function(m){
+   return m.toLowerCase()==contact.toLowerCase()?m:contact});
+  return t}
+ // Tokenize: only string literals and comments are transformed; identifiers untouched
+ var out='',i=0,n=code.length;
+ while(i<n){
+  var c=code[i],c2=code.substr(i,2);
+  if(c2=='--'){
+   var lm=code.substr(i).match(/^--\[(=*)\[/);
+   if(lm){var close=']'+lm[1]+']',e=code.indexOf(close,i+lm[0].length);
+    if(e<0)e=n-close.length;
+    out+=code.slice(i,i+lm[0].length)+fixText(code.slice(i+lm[0].length,e),false)+close;i=e+close.length;continue}
+   var le=code.indexOf('\n',i);if(le<0)le=n;
+   out+='--'+fixText(code.slice(i+2,le),false);i=le;continue}
+  if(c=='['){var sm=code.substr(i).match(/^\[(=*)\[/);
+   if(sm){var sc=']'+sm[1]+']',se=code.indexOf(sc,i+sm[0].length);
+    if(se<0)se=n-sc.length;
+    out+=sm[0]+fixText(code.slice(i+sm[0].length,se),true)+sc;i=se+sc.length;continue}}
+  if(c=='"'||c=="'"){
+   var j=i+1;while(j<n){if(code[j]=='\\'){j+=2;continue}if(code[j]==c||code[j]=='\n')break;j++}
+   out+=c+fixText(code.slice(i+1,j),true)+(code[j]==c?c:'');i=code[j]==c?j+1:j;continue}
+  out+=c;i++}
+ var changes=order.map(function(k){var x=counts[k];
+  return {label:'Rebrand: "'+x.old+'" -> "'+x.new+'"',count:x.count}});
+ return {code:out,changes:changes};
+}
+function laPatch(code,game,secret,brand,contact){
+ var before=laAnalyze(code,'before');
+ var rb=laRebrand(code,brand,contact);code=rb.code;
+ var out=code,changes=rb.changes.slice(),warnings=[];
  game=(game||'BGMI').trim()||'BGMI';
  var recognized=/expiryPath|manualExpiry|periodicRecheck|expiryCheckPolicy|user_key|denyReason|configuredExpiry/.test(code)
    || (/(url|server|endpoint|ConnectionURL)\s*=\s*["']https?:\/\//i.test(code) && /(game|secret|serial|token)/i.test(code));
@@ -556,7 +625,7 @@ function laPatch(code,game,secret){
   if(obf)gw.push('This Lua looks obfuscated/unrecognized: gate-wrap still works, but if it contains an old login inside, double-login is possible.');
   if(!secret)gw.push('Login gate connected without secret: your server is authoritative (status + token + expiry + deactivation). Optional secret in Advanced adds MD5 token check.');
   var gafter=laAnalyze(wrapped,'after');
-  return {code:wrapped,recognized:true,gate:true,changes:[{label:'JVC HAMSE CHEATS login gate injected (server https://a.hamse.workers.dev)',count:1},{label:'Original Lua wrapped — runs only after login',count:1},{label:'Per-key expiry + 30s recheck + deactivation message',count:1}],before:before,after:gafter,warnings:gw};
+  return {code:wrapped,recognized:true,gate:true,changes:changes.concat([{label:'JVC HAMSE CHEATS login gate injected (server https://a.hamse.workers.dev)',count:1},{label:'Original Lua wrapped — runs only after login',count:1},{label:'Per-key expiry + 30s recheck + deactivation message',count:1}]),before:before,after:gafter,warnings:gw};
  }
  function rep(re,fn,label){
   var n=0;out=out.replace(re,function(){n++;return fn.apply(null,arguments)});
@@ -632,7 +701,7 @@ function laConnect(){
  if(!LA.code.trim())return toast('Upload or paste Lua first');
  var game=($('#lagame')?$('#lagame').value:'BGMI')||'BGMI';
  var secret=$('#lasecret')?$('#lasecret').value:'';
- var r=laPatch(LA.code,game,secret);
+ var r=laPatch(LA.code,game,secret,($('#labrand')?$('#labrand').value:''),($('#lacontact')?$('#lacontact').value:''));
  LA.patch=r;LA.patched=r.recognized?r.code:'';
  if($('#lasecret'))$('#lasecret').value='';
  LA.res=laAnalyze(LA.code,LA.name);LA.report=laReport(LA.res);
@@ -716,7 +785,7 @@ function laEnsurePatched(){
  if(!LA.code||!LA.code.trim()){toast('Upload Your Lua first');return false}
  var game=($('#lagame')?$('#lagame').value:'BGMI')||'BGMI';
  var secret=$('#lasecret')?$('#lasecret').value:'';
- var r=laPatch(LA.code,game,secret);
+ var r=laPatch(LA.code,game,secret,($('#labrand')?$('#labrand').value:''),($('#lacontact')?$('#lacontact').value:''));
  LA.patch=r;LA.patched=r.code;
  if($('#lasecret'))$('#lasecret').value='';
  LA.res=laAnalyze(LA.code,LA.name);LA.report=laReport(LA.res);
@@ -809,6 +878,8 @@ function la(){
  +'<div style="height:14px"></div><textarea id="lacode" spellcheck="false" placeholder="-- Paste Lua code here..." oninput="LA.code=this.value;LA.patched=\'\';var c=document.getElementById(\'lachoice\');if(c)c.style.display=this.value.trim()?\'grid\':\'none\';if(!LA.name)LA.name=\'PastedLua.lua\'">'+esc(LA.code)+'</textarea>'
  +'<div class="kmgrid2" style="margin-top:14px"><div><div class="kmlab">Game</div><input id="lagame" value="BGMI" autocapitalize="none" autocomplete="off"></div>'
  +'<div><div class="kmlab">Secret (optional, never stored)</div><input id="lasecret" type="password" placeholder="Optional — adds MD5 token check" autocomplete="off"></div></div>'
+ +'<div class="kmgrid2" style="margin-top:14px"><div><div class="kmlab">Brand name</div><input id="labrand" value="JVC HAMSE CHEATS" autocomplete="off"></div>'
+ +'<div><div class="kmlab">Contact</div><input id="lacontact" value="@hamsecheatsvip" autocapitalize="none" autocomplete="off"></div></div>'
  +'<button class="big" data-a="laconnect">'+I('key')+'Connect to My Key</button>'
  +'<button class="big" data-a="laan" style="background:linear-gradient(135deg,#30d158,#64d2ff)">'+I('scan')+'Analyze</button>'
  +'<div class="row"><button class="btn" data-a="lacopy">Copy report</button><button class="btn red" data-a="laclear">Clear</button></div>'
