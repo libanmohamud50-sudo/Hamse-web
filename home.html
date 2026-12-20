@@ -369,15 +369,182 @@ function laRender(){
 
 /* Upload Your Lua — Connect to My Key patcher (client-side only) */
 function laEscLua(v){return String(v).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/[\r\n]/g,'')}
+/* Login gate injector — adds JVC HAMSE CHEATS key login to Lua without auth */
+function laGate(game,secret){
+ var g=laEscLua(game||'BGMI'),sec=laEscLua(secret||'');
+ var L=[
+"-- ============================================================",
+"--  JVC HAMSE CHEATS - PREMIUM LOGIN",
+"--  Contact: @hamsecheatsvip",
+"--  Key login added by Hamse Panel (Upload Your Lua)",
+"-- ============================================================",
+"local __JVC_CFG={url='https://a.hamse.workers.dev',game='"+g+"',secret='"+sec+"',",
+" timeout=18,clockSkew=120,expiryPath={\"data\",\"expires\"},manualExpiry=nil,",
+" periodicRecheck=true,expiryCheckPolicy=\"per_key_deadline\",recheckEvery=30}",
+"local __JVC={authorized=false,revoked=false,deadline=nil,key=nil,serial=nil,started=false}",
+"_G.__JVCHamseSession=__JVC",
+"local function __jvc_notify(msg)",
+" _G.JVCHamseStatus=msg",
+" if type(_G.JVCHamseNotify)=='function' then pcall(_G.JVCHamseNotify,msg) end",
+" print('[JVC HAMSE CHEATS] '..tostring(msg))",
+"end",
+"-- 32-bit bit helpers (pure Lua, no bit library needed)",
+"local function __band(a,b) local r,p=0,1 for i=1,32 do local x,y=a%2,b%2 if x==1 and y==1 then r=r+p end a=(a-x)/2 b=(b-y)/2 p=p*2 end return r end",
+"local function __bxor(a,b) local r,p=0,1 for i=1,32 do local x,y=a%2,b%2 if x~=y then r=r+p end a=(a-x)/2 b=(b-y)/2 p=p*2 end return r end",
+"local function __bor(a,b) return __bxor(a,b)+__band(a,b) end",
+"local function __bnot(a) return 4294967295-a end",
+"local function __rotr(x,n) return math.floor(x/2^n)+((x%(2^n))*2^(32-n)) end",
+"local function __rotl(x,n) return ((x*2^n)%4294967296)+math.floor(x/2^(32-n)) end",
+"local function __shr(x,n) return math.floor(x/2^n) end",
+"local function __add(...) local s=0 for i=1,select('#',...) do s=(s+select(i,...))%4294967296 end return s end",
+"local function __hex32(x) local h='0123456789abcdef' local o='' for i=7,0,-1 do local n=math.floor(x/16^i)%16 o=o..h:sub(n+1,n+1) end return o end",
+"-- MD5 (pure Lua)",
+"local __MD5_K={0xd76aa478,0xe8c7b756,0x242070db,0xc1bdceee,0xf57c0faf,0x4787c62a,0xa8304613,0xfd469501,0x698098d8,0x8b44f7af,0xffff5bb1,0x895cd7be,0x6b901122,0xfd987193,0xa679438e,0x49b40821,0xf61e2562,0xc040b340,0x265e5a51,0xe9b6c7aa,0xd62f105d,0x02441453,0xd8a1e681,0xe7d3fbc8,0x21e1cde6,0xc33707d6,0xf4d50d87,0x455a14ed,0xa9e3e905,0xfcefa3f8,0x676f02d9,0x8d2a4c8a,0xfffa3942,0x8771f681,0x6d9d6122,0xfde5380c,0xa4beea44,0x4bdecfa9,0xf6bb4b60,0xbebfbc70,0x289b7ec6,0xeaa127fa,0xd4ef3085,0x04881d05,0xd9d4d039,0xe6db99e5,0x1fa27cf8,0xc4ac5665,0xf4292244,0x432aff97,0xab9423a7,0xfc93a039,0x655b59c3,0x8f0ccc92,0xffeff47d,0x85845dd1,0x6fa87e4f,0xfe2ce6e0,0xa3014314,0x4e0811a1,0xf7537e82,0xbd3af235,0x2ad7d2bb,0xeb86d391}",
+"local __MD5_S={7,12,17,22,7,12,17,22,7,12,17,22,7,12,17,22,5,9,14,20,5,9,14,20,5,9,14,20,5,9,14,20,4,11,16,23,4,11,16,23,4,11,16,23,4,11,16,23,6,10,15,21,6,10,15,21,6,10,15,21,6,10,15,21}",
+"local function __md5(msg)",
+" local len=#msg local bits=len*8",
+" msg=msg..string.char(128) while (#msg%64)~=56 do msg=msg..string.char(0) end",
+" for i=0,7 do msg=msg..string.char(math.floor(bits/2^(8*i))%256) end",
+" local a0,b0,c0,d0=0x67452301,0xefcdab89,0x98badcfe,0x10325476",
+" for chunk=1,#msg,64 do local M={}",
+"  for i=0,15 do local p=chunk+i*4 M[i]=msg:byte(p)+msg:byte(p+1)*256+msg:byte(p+2)*65536+msg:byte(p+3)*16777216 end",
+"  local A,B,C,D=a0,b0,c0,d0",
+"  for i=0,63 do local F,g",
+"   if i<16 then F=__bor(__band(B,C),__band(__bnot(B),D)) g=i",
+"   elseif i<32 then F=__bor(__band(D,B),__band(__bnot(D),C)) g=(5*i+1)%16",
+"   elseif i<48 then F=__bxor(B,__bxor(C,D)) g=(3*i+5)%16",
+"   else F=__bxor(C,__bor(B,__bnot(D))) g=(7*i)%16 end",
+"   F=__add(F,A,__MD5_K[i+1],M[g]) A,B,C,D=D,__add(B,__rotl(F,__MD5_S[i+1])),B,C",
+"  end",
+"  a0,b0,c0,d0=__add(a0,A),__add(b0,B),__add(c0,C),__add(d0,D)",
+" end",
+" local function le(x) return string.format('%02x%02x%02x%02x',x%256,math.floor(x/256)%256,math.floor(x/65536)%256,math.floor(x/16777216)%256) end",
+" return le(a0)..le(b0)..le(c0)..le(d0)",
+"end",
+"-- SHA-256 (pure Lua)",
+"local __SHA_K={0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2}",
+"local function __sha256(msg)",
+" local len=#msg local bits=len*8",
+" msg=msg..string.char(128) while (#msg%64)~=56 do msg=msg..string.char(0) end",
+" for i=7,0,-1 do msg=msg..string.char(math.floor(bits/2^(8*i))%256) end",
+" local H={0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19}",
+" for chunk=1,#msg,64 do local w={}",
+"  for i=0,15 do local p=chunk+i*4 w[i]=msg:byte(p)*16777216+msg:byte(p+1)*65536+msg:byte(p+2)*256+msg:byte(p+3) end",
+"  for i=16,63 do local s0=__bxor(__rotr(w[i-15],7),__bxor(__rotr(w[i-15],18),__shr(w[i-15],3)))",
+"   local s1=__bxor(__rotr(w[i-2],17),__bxor(__rotr(w[i-2],19),__shr(w[i-2],10)))",
+"   w[i]=__add(w[i-16],s0,w[i-7],s1) end",
+"  local a,b,c,d,e,f,g,h=H[1],H[2],H[3],H[4],H[5],H[6],H[7],H[8]",
+"  for i=0,63 do",
+"   local S1=__bxor(__rotr(e,6),__bxor(__rotr(e,11),__rotr(e,25)))",
+"   local ch=__bxor(__band(e,f),__band(__bnot(e),g))",
+"   local t1=__add(h,S1,ch,__SHA_K[i+1],w[i])",
+"   local S0=__bxor(__rotr(a,2),__bxor(__rotr(a,13),__rotr(a,22)))",
+"   local maj=__bxor(__band(a,b),__bxor(__band(a,c),__band(b,c)))",
+"   local t2=__add(S0,maj)",
+"   h,g,f,e,d,c,b,a=g,f,e,__add(d,t1),c,b,a,__add(t1,t2)",
+"  end",
+"  H[1],H[2],H[3],H[4]=__add(H[1],a),__add(H[2],b),__add(H[3],c),__add(H[4],d)",
+"  H[5],H[6],H[7],H[8]=__add(H[5],e),__add(H[6],f),__add(H[7],g),__add(H[8],h)",
+" end",
+" local out='' for i=1,8 do out=out..__hex32(H[i]) end return out",
+"end",
+"local function __jvc_serial()",
+" if __JVC.serial then return __JVC.serial end",
+" local seed=nil",
+" pcall(function() if Client and Client.GetPhoneDeviceID then seed=Client.GetPhoneDeviceID() end end)",
+" if type(seed)~='string' or seed=='' then seed=tostring(os.time())..tostring(math.random(100000,999999)) end",
+" __JVC.serial=__sha256(seed) return __JVC.serial",
+"end",
+"local __JVC_KEYFILE='/storage/emulated/0/Android/data/com.pubg.imobile/files/MEOW/SuperPakUserKey.txt'",
+"local function __jvc_saved_key()",
+" local ok,v=pcall(function() local f=io.open(__JVC_KEYFILE,'r') if not f then return nil end local d=f:read(193) f:close() return d end)",
+" if ok and type(v)=='string' then v=v:match('^%s*(.-)%s*$') if #v>=1 and #v<=191 then return v end end return nil",
+"end",
+"local function __jvc_save_key(k) pcall(function() local f=io.open(__JVC_KEYFILE,'w') if f then f:write(k) f:close() end end) end",
+"local function __jvc_enc(s) return (tostring(s):gsub('[^%w%-_%.~]',function(c) return string.format('%%%02X',c:byte()) end)) end",
+"local function __jvc_post(body,cb)",
+" local http=nil",
+" pcall(function() local MM=rawget(_G,'ModuleManager') if MM and MM.GetModule then http=MM.GetModule(MM.CommonModuleConfig.http_manager) end end)",
+" if not http then pcall(function() local MM=require('client.module_framework.ModuleManager') http=MM.GetModule(MM.CommonModuleConfig.http_manager) end) end",
+" if not http or type(http.Post)~='function' then cb(false,nil) return end",
+" local ok=pcall(function() http:Post(__JVC_CFG.url,{['Content-Type']='application/x-www-form-urlencoded'},body,nil,function(success,raw) cb(success,raw) end,__JVC_CFG.timeout) end)",
+" if not ok then cb(false,nil) end",
+"end",
+"local function __jvc_field(raw,name) return raw:match('\"'..name..'\"%s*:%s*\"([^\"]*)\"') end",
+"local function __jvc_num(raw,name) local v=raw:match('\"'..name..'\"%s*:%s*(-?%d+%.?%d*)') return v and tonumber(v) or nil end",
+"local __jvc_payload=nil",
+"local function __jvc_revoke(msg)",
+" __JVC.authorized=false __JVC.revoked=true __jvc_notify(msg)",
+" if type(_G.JVCHamseOnRevoke)=='function' then pcall(_G.JVCHamseOnRevoke,msg) end",
+"end",
+"local function __jvc_verify(key,isRecheck)",
+" if not key or key=='' then __jvc_notify('Enter your key to sign in.') return end",
+" local serial=__jvc_serial()",
+" local body='game='..__jvc_enc(__JVC_CFG.game)..'&user_key='..__jvc_enc(key)..'&serial='..__jvc_enc(serial)",
+" if not isRecheck then __jvc_notify('Signing in...') end",
+" __jvc_post(body,function(success,raw)",
+"  if type(raw)=='table' then raw=raw.body or raw.data or raw.content or '' end",
+"  if not success or type(raw)~='string' or raw=='' then",
+"   if not isRecheck then __jvc_notify('Connection unstable. Please retry.') end return end",
+"  local okStatus=raw:match('\"status\"%s*:%s*true')~=nil",
+"  if not okStatus then",
+"   local reason=(__jvc_field(raw,'reason') or ''):lower()",
+"   if reason:find('deactivat',1,true) or reason=='inactive' or reason:find('banned',1,true) then",
+"    __jvc_revoke('Key has been Deactivated by admin')",
+"   elseif reason:find('max devices',1,true) then __jvc_revoke('Max Devices')",
+"   elseif reason:find('expired',1,true) then __jvc_revoke('Expired')",
+"   elseif not isRecheck then __jvc_notify('Invalid key') end",
+"   return end",
+"  local token=__jvc_field(raw,'token') local rng=__jvc_num(raw,'rng')",
+"  if __JVC_CFG.secret~='' then",
+"   local expect=__md5(__JVC_CFG.game..'-'..key..'-'..serial..'-'..__JVC_CFG.secret)",
+"   if not token or token:lower()~=expect then __jvc_revoke('Server token verification failed') return end",
+"  end",
+"  local now=os.time()",
+"  if rng and math.abs(now-rng)>__JVC_CFG.clockSkew then __jvc_revoke('Clock mismatch. Fix device time.') return end",
+"  local expires=__jvc_num(raw,'expires')",
+"  if expires and expires>0 and rng then __JVC.deadline=expires+(now-rng) else __JVC.deadline=nil end",
+"  __JVC.authorized=true __JVC.revoked=false __JVC.key=key __jvc_save_key(key)",
+"  if not __JVC.started then __JVC.started=true __jvc_notify('Login successful.')",
+"   if __jvc_payload then local ok,err=pcall(__jvc_payload) if not ok then __jvc_notify('Payload error: '..tostring(err)) end end",
+"  end",
+" end)",
+"end",
+"function __JVC.Tick()",
+" if __JVC.authorized and __JVC.deadline and os.time()>=__JVC.deadline then __jvc_revoke('Expired') return end",
+" if __JVC.authorized and __JVC.key then",
+"  local now=os.time()",
+"  if not __JVC.nextRecheck or now>=__JVC.nextRecheck then",
+"   __JVC.nextRecheck=now+__JVC_CFG.recheckEvery __jvc_verify(__JVC.key,true) end",
+" end",
+"end",
+"_G.JVCHamseLogin=function(key) __jvc_verify(key,false) end",
+"_G.JVCHamseTick=__JVC.Tick",
+"pcall(function() local t=require('common.time_ticker')",
+" if t and t.AddTimer then t.AddTimer(__JVC_CFG.recheckEvery,function() __JVC.Tick() end) end end)",
+"__jvc_notify('JVC HAMSE CHEATS - Enter your key to sign in.')",
+"do local k=(type(_G.JVC_HAMSE_KEY)=='string' and _G.JVC_HAMSE_KEY) or __jvc_saved_key()",
+" if k then __jvc_verify(k,false) end end",
+];
+ return L.join('\n');
+}
+function laWrapGate(code,game,secret){
+ return laGate(game,secret)+'\nlocal function __JVC_PAYLOAD(...)\n'+code+'\nend\n__jvc_payload=__JVC_PAYLOAD\nif __JVC.authorized and not __JVC.started then __JVC.started=true __jvc_payload() end\n';
+}
 function laPatch(code,game,secret){
  var before=laAnalyze(code,'before'),out=code,changes=[],warnings=[];
  game=(game||'BGMI').trim()||'BGMI';
  var recognized=/expiryPath|manualExpiry|periodicRecheck|expiryCheckPolicy|user_key|denyReason|configuredExpiry/.test(code)
    || (/(url|server|endpoint|ConnectionURL)\s*=\s*["']https?:\/\//i.test(code) && /(game|secret|serial|token)/i.test(code));
  if(!recognized){
-  return {code:code,recognized:false,changes:[],before:before,after:before,
-   warnings:['No auth/key config found in this Lua. Nothing was changed, so the code is not corrupted.',
-    'This Lua needs a login/auth section first (server URL, game, user_key, serial, secret). Add that section, then upload again and Connect to My Key will patch it.']};
+  var obf=/loadstring/.test(code)||before.longLines>20;
+  var wrapped=laWrapGate(code,game,secret);
+  var gw=['Login gate added: JVC HAMSE CHEATS key login now runs first, original Lua only runs after successful login.',
+   'Saved key is reused automatically; otherwise call JVCHamseLogin(key) from your loader UI, or set _G.JVC_HAMSE_KEY before running.'];
+  if(obf)gw.push('This Lua looks obfuscated/unrecognized: gate-wrap still works, but if it contains an old login inside, double-login is possible.');
+  if(!secret)gw.push('Secret is empty: enter your server secret above so token verification matches your server, or login will fail verification.');
+  var gafter=laAnalyze(wrapped,'after');
+  return {code:wrapped,recognized:true,gate:true,changes:[{label:'JVC HAMSE CHEATS login gate injected (server https://a.hamse.workers.dev)',count:1},{label:'Original Lua wrapped — runs only after login',count:1},{label:'Per-key expiry + 30s recheck + deactivation message',count:1}],before:before,after:gafter,warnings:gw};
  }
  function rep(re,fn,label){
   var n=0;out=out.replace(re,function(){n++;return fn.apply(null,arguments)});
@@ -489,12 +656,12 @@ function laRun(){
  var box=$('#lares');if(box)box.innerHTML=laRender();
  var sq=$('#lasearch');if(sq&&sq.value)laSearch(sq.value)}
 function la(){
- return '<div class="card"><div class="chead"><span class="sic">'+I('up')+'</span><div><h3>Upload Your Lua</h3><div class="sub2">Connect it to your key — private, on this device only</div></div></div>'
+ return '<div class="card"><div class="chead"><span class="sic">'+I('up')+'</span><div><h3>Upload Your Lua</h3><div class="sub2">Upload Lua, connect to your key, download — private, on this device only</div></div></div>'
  +'<div class="ladrop" id="ladrop" data-a="laup" ondragover="event.preventDefault();this.classList.add(\'over\')" ondragleave="this.classList.remove(\'over\')" ondrop="laDrop(event)">'+I('up')+'<div><b style="color:#fff;font-size:18px">Upload Your Lua</b><br>Tap to upload .lua / .txt, or drop file here</div><div id="laname" style="margin-top:6px;font-size:13px">'+esc(LA.name||'')+'</div></div>'
  +'<input type="file" id="lafile" accept=".lua,.txt,text/plain" style="display:none" onchange="laFile(this.files[0])">'
  +'<textarea id="lacode" spellcheck="false" placeholder="-- Paste Lua code here..." oninput="LA.code=this.value">'+esc(LA.code)+'</textarea>'
  +'<div class="kmgrid2" style="margin-top:14px"><div><div class="kmlab">Game</div><input id="lagame" value="BGMI" autocapitalize="none" autocomplete="off"></div>'
- +'<div><div class="kmlab">Secret (optional, never stored)</div><input id="lasecret" type="password" placeholder="Leave empty to keep Lua secret" autocomplete="off"></div></div>'
+ +'<div><div class="kmlab">Secret (optional, never stored)</div><input id="lasecret" type="password" placeholder="Server secret (needed for new login)" autocomplete="off"></div></div>'
  +'<button class="big" data-a="laconnect">'+I('key')+'Connect to My Key</button>'
  +'<button class="big" data-a="laan" style="background:linear-gradient(135deg,#30d158,#64d2ff)">'+I('scan')+'Analyze</button>'
  +'<div class="row"><button class="btn" data-a="lacopy">Copy report</button><button class="btn red" data-a="laclear">Clear</button></div></div>'
