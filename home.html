@@ -183,6 +183,18 @@ nav div.on b{background:linear-gradient(135deg,var(--ac),var(--ac2));color:#fff;
 .lascore{font-size:56px;font-weight:850;letter-spacing:-2px;line-height:1}
 .laprev{max-height:320px;overflow:auto;background:rgba(6,14,10,.78);border:1px solid rgba(255,255,255,.1);border-radius:17px;padding:14px;font-family:ui-monospace,Menlo,monospace;font-size:12.5px;line-height:1.55;white-space:pre-wrap;word-break:break-all;color:#d8ffe2}
 .laprev mark{background:#ffd60a;color:#111;border-radius:3px;padding:0 1px}
+.lachoice{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.labig{border:0;border-radius:19px;padding:20px 12px;font-size:18px;font-weight:850;color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:8px;transition:transform .12s ease,opacity .12s ease}
+.labig:active{transform:scale(.96)}
+.labig svg{width:30px;height:30px}
+.labig.repo{background:linear-gradient(135deg,#bf5af2,#ff375f)}
+.labig.dl{background:linear-gradient(135deg,#30d158,#0a84ff)}
+.labig[disabled]{opacity:.35}
+details.laadv{margin-top:16px;border:1px solid rgba(255,255,255,.09);border-radius:19px;padding:14px 16px;background:rgba(255,255,255,.03)}
+details.laadv summary{cursor:pointer;font-weight:800;color:var(--mut);list-style:none}
+details.laadv summary::-webkit-details-marker{display:none}
+.laprog{margin-top:14px;font-size:15px;font-weight:700;line-height:1.6;word-break:break-word}
+.laprog a{color:#64d2ff}
 @media(min-width:760px){.lagrid{grid-template-columns:repeat(4,1fr)}}
 @media(min-width:760px){body{padding-left:28px;padding-right:28px}.grid{grid-template-columns:repeat(4,1fr)}h1{font-size:46px}nav div{font-size:12px}}
 @media(max-width:380px){h1{font-size:34px}.n{font-size:38px}.bname{letter-spacing:1.4px;font-size:13px}.live{display:none}}
@@ -499,7 +511,7 @@ function laGate(game,secret){
 "  if __JVC_CFG.secret~='' then",
 "   local expect=__md5(__JVC_CFG.game..'-'..key..'-'..serial..'-'..__JVC_CFG.secret)",
 "   if not token or token:lower()~=expect then __jvc_revoke('Server token verification failed') return end",
-"  end",
+"  elseif not token or token=='' then __jvc_revoke('Server token verification failed') return end",
 "  local now=os.time()",
 "  if rng and math.abs(now-rng)>__JVC_CFG.clockSkew then __jvc_revoke('Clock mismatch. Fix device time.') return end",
 "  local expires=__jvc_num(raw,'expires')",
@@ -542,7 +554,7 @@ function laPatch(code,game,secret){
   var gw=['Login gate added: JVC HAMSE CHEATS key login now runs first, original Lua only runs after successful login.',
    'Saved key is reused automatically; otherwise call JVCHamseLogin(key) from your loader UI, or set _G.JVC_HAMSE_KEY before running.'];
   if(obf)gw.push('This Lua looks obfuscated/unrecognized: gate-wrap still works, but if it contains an old login inside, double-login is possible.');
-  if(!secret)gw.push('Secret is empty: enter your server secret above so token verification matches your server, or login will fail verification.');
+  if(!secret)gw.push('Login gate connected without secret: your server is authoritative (status + token + expiry + deactivation). Optional secret in Advanced adds MD5 token check.');
   var gafter=laAnalyze(wrapped,'after');
   return {code:wrapped,recognized:true,gate:true,changes:[{label:'JVC HAMSE CHEATS login gate injected (server https://a.hamse.workers.dev)',count:1},{label:'Original Lua wrapped — runs only after login',count:1},{label:'Per-key expiry + 30s recheck + deactivation message',count:1}],before:before,after:gafter,warnings:gw};
  }
@@ -584,7 +596,7 @@ function laPatch(code,game,secret){
     function(m,f){return f+" = '"+laEscLua(secret)+"'"},'Secret replaced (value hidden)');
   if(!sn)warnings.push('Secret entered but no secret field found in the Lua — add secret = \'...\' to the auth config. Value was not stored or shown.');
  }else{
-  warnings.push('Secret left as-is: it must match your server secret, or login will fail. Enter it above (used only on this device, never stored) to replace it.');
+  warnings.push('Existing secret kept. If it does not match your server secret, add yours in Advanced (used only on this device, never stored).');
  }
  // Deactivation handling
  if(out.indexOf('Key has been Deactivated by admin')>=0){
@@ -628,12 +640,137 @@ function laConnect(){
  toast(r.recognized?'Connected to your key':'No auth config found');
 }
 function laDownload(){
- if(!LA.patched)return toast('Connect to My Key first');
- var name=(LA.name||'lua').replace(/\.(lua|txt)$/i,'')+'-hamse.lua';
+ if(!LA.patched&&!laEnsurePatched())return;
+ var name=laBaseName(LA.name||'Lua')+'.lua';
  var b=new Blob([LA.patched],{type:'text/plain'}),a=document.createElement('a');
  a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();
  setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},400);
 }
+
+/* Upload Your Lua — simple: Make with repo / Download */
+function laBaseName(name){var b=String(name||'Lua').replace(/\.(lua|txt)$/i,'');return b||'Lua'}
+function laRepoName(name){
+ var b=laBaseName(name).toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').replace(/_+/g,'_');
+ if(!b)b='lua';if(/^[0-9]/.test(b))b='lua_'+b;
+ var r='Jvc_hamse_'+b+'_lua';return r.slice(0,90).replace(/_+$/,'')}
+function laWorkerName(repo){return repo.toLowerCase().replace(/_/g,'-').slice(0,63).replace(/-+$/,'')}
+function laRepoFiles(fileName,patched,repo){
+ var orig=laBaseName(fileName)+'.lua',worker=laWorkerName(repo);
+ var workerMjs=[
+  "import payload from '../1_GitHub/"+orig+"';",
+  "",
+  "const FILE = '"+orig+"';",
+  "",
+  "export default {",
+  "  async fetch(request) {",
+  "    const url = new URL(request.url);",
+  "    const headers = {",
+  "      'Content-Type': 'text/plain; charset=utf-8',",
+  "      'Cache-Control': 'no-store',",
+  "      'Access-Control-Allow-Origin': '*',",
+  "    };",
+  "    if (request.method === 'GET' && url.pathname === '/health') {",
+  "      return Response.json({ ok: true, payload: FILE });",
+  "    }",
+  "    if (request.method === 'GET' && (url.pathname === '/' + FILE || url.pathname === '/2.lua')) {",
+  "      return new Response(payload, { headers });",
+  "    }",
+  "    if (request.method === 'POST' && url.pathname === '/') {",
+  "      const form = await request.formData().catch(() => null);",
+  "      const keyPath = form ? String(form.get('key_path') || '') : '';",
+  "      if (keyPath === FILE || keyPath === '2.lua') {",
+  "        return new Response(payload, { headers });",
+  "      }",
+  "      return new Response('Not found', { status: 404 });",
+  "    }",
+  "    return new Response('Not found', { status: 404 });",
+  "  },",
+  "};",
+  ""].join('\n');
+ var wrangler=JSON.stringify({name:worker,main:'worker.mjs',compatibility_date:'2025-01-01',workers_dev:true,
+  rules:[{type:'Text',globs:['**/*.lua'],fallthrough:true}]},null,2)+'\n';
+ var pkg=JSON.stringify({name:worker,private:true,type:'module',
+  scripts:{deploy:'wrangler deploy',dev:'wrangler dev'},
+  devDependencies:{wrangler:'^4.0.0'}},null,2)+'\n';
+ var readme=['# '+repo,'',
+  'JVC HAMSE CHEATS Lua connected to the Hamse key system.','',
+  '- `1_GitHub/'+orig+'` — Lua with Hamse login (key, per-key expiry, deactivation recheck).',
+  '- `2_Cloudflare/` — payload delivery Worker.',
+  '- `3_Game_Lua/1.lua` — placeholder.','',
+  '## Deploy the Worker','',
+  '```sh','cd 2_Cloudflare','npx wrangler deploy','```','',
+  'Payload: `GET /'+orig+'` or `POST /` with form `key_path='+orig+'`. Health: `GET /health`.',''].join('\n');
+ return [
+  {path:'1_GitHub/'+orig,content:patched},
+  {path:'2_Cloudflare/worker.mjs',content:workerMjs},
+  {path:'2_Cloudflare/wrangler.json',content:wrangler},
+  {path:'2_Cloudflare/package.json',content:pkg},
+  {path:'3_Game_Lua/1.lua',content:'-- placeholder\n'},
+  {path:'README.md',content:readme}]}
+function laB64(str){
+ var bytes=new TextEncoder().encode(str),bin='',i;
+ for(i=0;i<bytes.length;i+=32768)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+32768));
+ return btoa(bin)}
+function laEnsurePatched(){
+ var t=$('#lacode');if(t&&t.value)LA.code=t.value;
+ if(!LA.code||!LA.code.trim()){toast('Upload Your Lua first');return false}
+ var game=($('#lagame')?$('#lagame').value:'BGMI')||'BGMI';
+ var secret=$('#lasecret')?$('#lasecret').value:'';
+ var r=laPatch(LA.code,game,secret);
+ LA.patch=r;LA.patched=r.code;
+ if($('#lasecret'))$('#lasecret').value='';
+ LA.res=laAnalyze(LA.code,LA.name);LA.report=laReport(LA.res);
+ var box=$('#lares');if(box)box.innerHTML=laPatchRender()+laRender();
+ return true}
+function laProg(html){var e=$('#larepo');if(e)e.innerHTML=html}
+function laGhToken(){try{return localStorage.getItem('hw_gh_token')||''}catch(e){return ''}}
+async function laGh(token,method,path,body){
+ var r=await fetch('https://api.github.com'+path,{method:method,
+  headers:{'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','Content-Type':'application/json'},
+  body:body?JSON.stringify(body):undefined});
+ var data=null;try{data=await r.json()}catch(e){}
+ return {status:r.status,data:data}}
+async function laMakeRepo(){
+ if(!laEnsurePatched())return;
+ var token=laGhToken();
+ if(!token){
+  var tw=$('#laghtokenwrap');if(tw)tw.style.display='block';
+  laProg('First time only: paste your GitHub token below, then tap <b>Make with repo</b> again. Next times only the two choices appear.');
+  var ti=$('#laghtoken');if(ti)ti.focus();return}
+ var base=laRepoName(LA.name||'Lua'),repo=null,owner=null,i;
+ try{
+  laProg('Creating repo <b>'+esc(base)+'</b> ...');
+  for(i=0;i<6;i++){
+   var name=i?base+'-'+(i+1):base;
+   var cr=await laGh(token,'POST','/user/repos',{name:name,private:true,auto_init:false,
+    description:'JVC HAMSE CHEATS Lua connected to Hamse key system'});
+   if(cr.status===201){repo=cr.data;break}
+   if(cr.status===401){laProg('GitHub token is wrong or expired. Paste a new token below.');var tw2=$('#laghtokenwrap');if(tw2)tw2.style.display='block';return}
+   var msg=cr.data&&cr.data.message?cr.data.message:'';
+   var exists=cr.status===422&&/already exists/i.test(JSON.stringify(cr.data||{}));
+   if(!exists){laProg('Could not create repo ('+cr.status+'): '+esc(msg));return}
+   laProg('Name <b>'+esc(name)+'</b> already exists, trying another ...');
+  }
+  if(!repo){laProg('Could not find a free repo name. Rename the Lua file and try again.');return}
+  owner=repo.owner.login;
+  var files=laRepoFiles(LA.name||'Lua.lua',LA.patched,repo.name);
+  for(i=0;i<files.length;i++){
+   laProg('Repo <b>'+esc(repo.name)+'</b> created. Uploading '+(i+1)+'/'+files.length+': '+esc(files[i].path)+' ...');
+   var put=await laGh(token,'PUT','/repos/'+owner+'/'+repo.name+'/contents/'+files[i].path.split('/').map(encodeURIComponent).join('/'),
+    {message:'Add '+files[i].path,content:laB64(files[i].content)});
+   if(put.status!==201&&put.status!==200){
+    laProg('Repo created but upload failed at '+esc(files[i].path)+' ('+put.status+'): '+esc(put.data&&put.data.message||'')+'<br><a href="'+esc(repo.html_url)+'" target="_blank" rel="noopener">Open repo</a>');return}
+  }
+  laProg('Done. Repo ready: <a href="'+esc(repo.html_url)+'" target="_blank" rel="noopener">'+esc(owner+'/'+repo.name)+'</a><br>Worker name: <b>'+esc(laWorkerName(repo.name))+'</b> — deploy from 2_Cloudflare with wrangler.');
+  toast('Repo created');
+ }catch(e){laProg('Network error: '+esc(e&&e.message||e))}}
+function laSaveGhToken(){
+ var ti=$('#laghtoken');var v=ti?ti.value.trim():'';
+ if(!v)return toast('Paste GitHub token first');
+ try{localStorage.setItem('hw_gh_token',v)}catch(e){}
+ if(ti)ti.value='';
+ var tw=$('#laghtokenwrap');if(tw)tw.style.display='none';
+ toast('Token saved on this device');laMakeRepo()}
 function laSearch(q){
  var box=$('#lasearchres');if(!box)return;
  if(!q){box.innerHTML='';return}
@@ -646,7 +783,7 @@ function laSearch(q){
  box.innerHTML='<div class="l" style="margin:4px 2px 10px"><b style="color:#fff">'+idx.length+(idx.length>=500?'+':'')+' match'+(idx.length==1?'':'es')+'</b>'+(lineNos.length?' — lines: '+lineNos.join(', '):'')+'</div>'+prev}
 function laFile(f){
  if(!f)return;var rd=new FileReader();
- rd.onload=function(){LA.code=String(rd.result||'');LA.name=f.name;var t=$('#lacode');if(t)t.value=LA.code;var n=$('#laname');if(n)n.textContent=f.name+' • '+laSize(f.size);laRun()};
+ rd.onload=function(){LA.code=String(rd.result||'');LA.name=f.name;LA.patched='';LA.patch=null;var t=$('#lacode');if(t)t.value=LA.code;var n=$('#laname');if(n)n.textContent=f.name+' • '+laSize(f.size);var c=$('#lachoice');if(c)c.style.display='grid';laProg('');laRun()};
  rd.readAsText(f)}
 function laDrop(e){e.preventDefault();var d=$('#ladrop');if(d)d.classList.remove('over');if(e.dataTransfer&&e.dataTransfer.files.length)laFile(e.dataTransfer.files[0])}
 function laRun(){
@@ -656,18 +793,28 @@ function laRun(){
  var box=$('#lares');if(box)box.innerHTML=laRender();
  var sq=$('#lasearch');if(sq&&sq.value)laSearch(sq.value)}
 function la(){
- return '<div class="card"><div class="chead"><span class="sic">'+I('up')+'</span><div><h3>Upload Your Lua</h3><div class="sub2">Upload Lua, connect to your key, download — private, on this device only</div></div></div>'
- +'<div class="ladrop" id="ladrop" data-a="laup" ondragover="event.preventDefault();this.classList.add(\'over\')" ondragleave="this.classList.remove(\'over\')" ondrop="laDrop(event)">'+I('up')+'<div><b style="color:#fff;font-size:18px">Upload Your Lua</b><br>Tap to upload .lua / .txt, or drop file here</div><div id="laname" style="margin-top:6px;font-size:13px">'+esc(LA.name||'')+'</div></div>'
+ var has=!!(LA.code&&LA.code.trim());
+ return '<div class="card"><div class="chead"><span class="sic">'+I('up')+'</span><div><h3>Upload Your Lua</h3><div class="sub2">Upload any .lua — old key is replaced with your login, or your login is added</div></div></div>'
+ +'<div class="ladrop" id="ladrop" data-a="laup" ondragover="event.preventDefault();this.classList.add(\'over\')" ondragleave="this.classList.remove(\'over\')" ondrop="laDrop(event)">'+I('up')+'<div><b style="color:#fff;font-size:20px">Upload Your Lua</b><br>Tap to upload .lua, or drop file here</div><div id="laname" style="margin-top:8px;font-size:15px;font-weight:800;color:#fff">'+esc(LA.name||'')+'</div></div>'
  +'<input type="file" id="lafile" accept=".lua,.txt,text/plain" style="display:none" onchange="laFile(this.files[0])">'
- +'<textarea id="lacode" spellcheck="false" placeholder="-- Paste Lua code here..." oninput="LA.code=this.value">'+esc(LA.code)+'</textarea>'
+ +'<div class="lachoice" id="lachoice" style="display:'+(has?'grid':'none')+'">'
+ +'<button class="labig repo" data-a="lamakerepo">'+I('code')+'Make with repo</button>'
+ +'<button class="labig dl" data-a="ladl">'+I('down')+'Download</button></div>'
+ +'<div id="larepo" class="laprog"></div>'
+ +'<div id="laghtokenwrap" style="display:none;margin-top:14px"><div class="kmlab">GitHub token (first time only, saved on this device)</div>'
+ +'<input id="laghtoken" type="password" placeholder="ghp_... token with repo scope" autocomplete="off">'
+ +'<div class="l" style="margin:8px 2px">Create one: <a href="https://github.com/settings/tokens/new?scopes=repo&description=Hamse+Panel" target="_blank" rel="noopener" style="color:#64d2ff">github.com/settings/tokens</a> — tick <b>repo</b>, generate, paste here. Sent only to api.github.com.</div>'
+ +'<button class="big" data-a="laghtokensave">'+I('check')+'Save token &amp; make repo</button></div>'
+ +'<details class="laadv"><summary>Advanced — paste code, game, secret, analyzer</summary>'
+ +'<div style="height:14px"></div><textarea id="lacode" spellcheck="false" placeholder="-- Paste Lua code here..." oninput="LA.code=this.value;LA.patched=\'\';var c=document.getElementById(\'lachoice\');if(c)c.style.display=this.value.trim()?\'grid\':\'none\';if(!LA.name)LA.name=\'PastedLua.lua\'">'+esc(LA.code)+'</textarea>'
  +'<div class="kmgrid2" style="margin-top:14px"><div><div class="kmlab">Game</div><input id="lagame" value="BGMI" autocapitalize="none" autocomplete="off"></div>'
- +'<div><div class="kmlab">Secret (optional, never stored)</div><input id="lasecret" type="password" placeholder="Server secret (needed for new login)" autocomplete="off"></div></div>'
+ +'<div><div class="kmlab">Secret (optional, never stored)</div><input id="lasecret" type="password" placeholder="Optional — adds MD5 token check" autocomplete="off"></div></div>'
  +'<button class="big" data-a="laconnect">'+I('key')+'Connect to My Key</button>'
  +'<button class="big" data-a="laan" style="background:linear-gradient(135deg,#30d158,#64d2ff)">'+I('scan')+'Analyze</button>'
- +'<div class="row"><button class="btn" data-a="lacopy">Copy report</button><button class="btn red" data-a="laclear">Clear</button></div></div>'
- +'<div class="card"><div class="chead"><span class="sic">'+I('code')+'</span><div><h3>Search in code</h3><div class="sub2">Find text and line numbers</div></div></div><input id="lasearch" placeholder="Search..." autocapitalize="none" style="margin-bottom:6px"><div id="lasearchres"></div></div>'
- +'<div id="lares">'+laPatchRender()+laRender()+'</div>'}
-
+ +'<div class="row"><button class="btn" data-a="lacopy">Copy report</button><button class="btn red" data-a="laclear">Clear</button></div>'
+ +'<div style="height:14px"></div><div class="kmlab">Search in code</div><input id="lasearch" placeholder="Search..." autocapitalize="none" style="margin-bottom:6px"><div id="lasearchres"></div>'
+ +'<div id="lares">'+laPatchRender()+laRender()+'</div>'
+ +'</details></div>'}
 
 function an(){
  var C=[['Total keys',keys.length],['Active',cnt('Active')],['Expired',cnt('Expired')],['Unassigned',keys.filter(function(k){return !k.user}).length],['Users',Object.keys(U).length],['Banned',Object.keys(U).filter(function(n){return U[n].banned}).length],['Referrals used',refs.reduce(function(s,r){return s+r.used},0)],['Referral codes',refs.length]];
@@ -710,6 +857,8 @@ var A={
  laan:function(){laRun()},
  lacopy:function(){if(!LA.report)return toast('Analyze first');copy(LA.report)},
  laconnect:function(){laConnect()},
+ lamakerepo:function(){laMakeRepo()},
+ laghtokensave:function(){laSaveGhToken()},
  ladl:function(){laDownload()},
  lacopyp:function(){if(!LA.patched)return toast('Connect to My Key first');copy(LA.patched)},
  laclear:function(){LA={code:'',name:'',res:null,report:'',patched:'',patch:null};R()}
