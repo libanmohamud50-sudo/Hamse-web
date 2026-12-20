@@ -540,6 +540,38 @@ function laGate(game,secret){
 ];
  return L.join('\n');
 }
+
+/* Lua type detection — Payload (2.lua via ui.util.lua) vs Character (BRPlayerCharacterBase) */
+function laDetectType(name,code){
+ name=String(name||'');code=String(code||'');
+ var fnChar=/characterbase|playercharacter/i.test(name);
+ var fnPayload=/(^|\/)2\.lua$/i.test(name)||/ui\.util/i.test(name);
+ var cChar=0,cPay=0,why=[];
+ if(/DeclareFeature\s*\(/.test(code)){cChar+=3;why.push('DeclareFeature class')}
+ if(/CharacterBase/.test(code)){cChar+=2;why.push('CharacterBase')}
+ if(/ServerRPC/.test(code)&&/ClientRPC/.test(code)){cChar+=2;why.push('ServerRPC/ClientRPC schemas')}
+ if(/require\s*\(\s*["']class["']\s*\)/.test(code)){cChar+=1;why.push('class() system')}
+ if(/return\s+DeclareFeature/.test(code)){cChar+=2;why.push('returns character class')}
+ if(/expiryPath|manualExpiry|user_key|denyReason/.test(code)){cPay+=3;why.push('key auth config')}
+ if(/ui\.util|ui_util/.test(code)){cPay+=2;why.push('ui.util reference')}
+ if(/ESP|Aimbot|ImGui|menu/i.test(code)){cPay+=1;why.push('ESP/menu features')}
+ if(code.length>200000){cPay+=1;why.push('large payload size')}
+ var type='unknown',mismatch='';
+ if(fnChar||cChar>=4)type='character';
+ else if(cPay>=3||fnPayload)type='payload';
+ else if(cChar>=2)type='character';
+ if(fnChar&&cPay>=4&&cChar<4){mismatch='Filename says Character but content looks like Payload — treated as Character (name kept, never converted to 2.lua). Check the file.';type='character'}
+ if(fnPayload&&cChar>=4){mismatch='Filename says Payload (2.lua/ui.util) but content looks like Character — treated as Character and name kept. Check the file.';type='character'}
+ var label=type=='character'?'Character Lua (BRPlayerCharacterBase)':type=='payload'?'Payload Lua':'Unknown Lua';
+ return {type:type,label:label,reason:why.join(', ')||'no strong signals',mismatch:mismatch}}
+function laTypeBadge(){
+ if(!LA.code||!LA.code.trim())return '';
+ var t=laDetectType(LA.name,LA.code);LA.luaType=t;
+ var col=t.type=='character'?'#ff9f0a':t.type=='payload'?'#30d158':'#8e8e93';
+ return '<div id="latype" style="margin-top:12px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid '+col+'55"><b style="color:'+col+'">'+esc(t.label)+'</b><div class="l" style="margin-top:2px">'+esc(t.reason)+(t.type=='character'?' — name kept exactly, never renamed to 2.lua, no ui.util payload path.':t.type=='payload'?' — repo uses 1_GitHub/2.lua + 3_Game_Lua/ui.util.lua loader.':' — original filename kept.')+'</div>'+(t.mismatch?'<div class="l" style="color:#ff9f0a;margin-top:4px">'+esc(t.mismatch)+'</div>':'')+'</div>'}
+function laWrapGateCharacter(code,game,secret){
+ return laGate(game,secret)+'\nlocal function __JVC_CHARACTER(...)\n'+code+'\nend\nlocal __jvc_mod=nil\nlocal function __jvc_get()\n if not __JVC.authorized then return nil end\n if __jvc_mod==nil then __jvc_mod=__JVC_CHARACTER() end\n return __jvc_mod\nend\nif __JVC.authorized then return __jvc_get() end\nreturn setmetatable({},{\n __index=function(_,k) local m=__jvc_get() if m then return m[k] end return function() end end,\n __call=function(_,...) local m=__jvc_get() if m then return m(...) end end\n})\n'}
+
 function laWrapGate(code,game,secret){
  return laGate(game,secret)+'\nlocal function __JVC_PAYLOAD(...)\n'+code+'\nend\n__jvc_payload=__JVC_PAYLOAD\nif __JVC.authorized and not __JVC.started then __JVC.started=true __jvc_payload() end\n';
 }
@@ -610,7 +642,8 @@ function laRebrand(code,brand,contact){
   return {label:'Rebrand: "'+x.old+'" -> "'+x.new+'"',count:x.count}});
  return {code:out,changes:changes};
 }
-function laPatch(code,game,secret,brand,contact){
+function laPatch(code,game,secret,brand,contact,fileName){
+ var luaType=laDetectType(fileName||LA.name,code);
  var before=laAnalyze(code,'before');
  var rb=laRebrand(code,brand,contact);code=rb.code;
  var out=code,changes=rb.changes.slice(),warnings=[];
@@ -619,13 +652,15 @@ function laPatch(code,game,secret,brand,contact){
    || (/(url|server|endpoint|ConnectionURL)\s*=\s*["']https?:\/\//i.test(code) && /(game|secret|serial|token)/i.test(code));
  if(!recognized){
   var obf=/loadstring/.test(code)||before.longLines>20;
-  var wrapped=laWrapGate(code,game,secret);
+  var wrapped=luaType.type=='character'?laWrapGateCharacter(code,game,secret):laWrapGate(code,game,secret);
   var gw=['Login gate added: JVC HAMSE CHEATS key login now runs first, original Lua only runs after successful login.',
    'Saved key is reused automatically; otherwise call JVCHamseLogin(key) from your loader UI, or set _G.JVC_HAMSE_KEY before running.'];
   if(obf)gw.push('This Lua looks obfuscated/unrecognized: gate-wrap still works, but if it contains an old login inside, double-login is possible.');
   if(!secret)gw.push('Login gate connected without secret: your server is authoritative (status + token + expiry + deactivation). Optional secret in Advanced adds MD5 token check.');
   var gafter=laAnalyze(wrapped,'after');
-  return {code:wrapped,recognized:true,gate:true,changes:changes.concat([{label:'JVC HAMSE CHEATS login gate injected (server https://a.hamse.workers.dev)',count:1},{label:'Original Lua wrapped — runs only after login',count:1},{label:'Per-key expiry + 30s recheck + deactivation message',count:1}]),before:before,after:gafter,warnings:gw};
+  if(luaType.mismatch)gw.unshift(luaType.mismatch);
+  if(luaType.type=='character')gw.push('Character Lua: original filename and return/class preserved — gate returns the real class after login, placeholder table before login. Never renamed to 2.lua.');
+  return {code:wrapped,recognized:true,gate:true,luaType:luaType,changes:changes.concat([{label:'JVC HAMSE CHEATS login gate injected (server https://a.hamse.workers.dev)',count:1},{label:'Original Lua wrapped — runs only after login',count:1},{label:'Per-key expiry + 30s recheck + deactivation message',count:1}]),before:before,after:gafter,warnings:gw};
  }
  function rep(re,fn,label){
   var n=0;out=out.replace(re,function(){n++;return fn.apply(null,arguments)});
@@ -685,7 +720,9 @@ function laPatch(code,game,secret,brand,contact){
  else if(!/recheckDue/.test(out))
   warnings.push('periodicRecheck = true is set. If this auth variant has no recheck loop, deactivation applies at next login; the 30s recheck loop could not be injected safely into unrecognized code.');
  var after=laAnalyze(out,'after');
- return {code:out,recognized:true,changes:changes,warnings:warnings,before:before,after:after};
+ if(luaType.mismatch)warnings.unshift(luaType.mismatch);
+ if(luaType.type=='character')changes.push({label:'Character Lua recognized — filename/return kept, no 2.lua conversion',count:1});
+ return {code:out,recognized:true,luaType:luaType,changes:changes,warnings:warnings,before:before,after:after};
 }
 function laPatchRender(){
  var r=LA.patch;if(!r)return '';
@@ -701,7 +738,7 @@ function laConnect(){
  if(!LA.code.trim())return toast('Upload or paste Lua first');
  var game=($('#lagame')?$('#lagame').value:'BGMI')||'BGMI';
  var secret=$('#lasecret')?$('#lasecret').value:'';
- var r=laPatch(LA.code,game,secret,($('#labrand')?$('#labrand').value:''),($('#lacontact')?$('#lacontact').value:''));
+ var r=laPatch(LA.code,game,secret,($('#labrand')?$('#labrand').value:''),($('#lacontact')?$('#lacontact').value:''),LA.name);
  LA.patch=r;LA.patched=r.recognized?r.code:'';
  if($('#lasecret'))$('#lasecret').value='';
  LA.res=laAnalyze(LA.code,LA.name);LA.report=laReport(LA.res);
@@ -723,13 +760,35 @@ function laRepoName(name){
  if(!b)b='lua';if(/^[0-9]/.test(b))b='lua_'+b;
  var r='Jvc_hamse_'+b+'_lua';return r.slice(0,90).replace(/_+$/,'')}
 function laWorkerName(repo){return repo.toLowerCase().replace(/_/g,'-').slice(0,63).replace(/-+$/,'')}
-function laRepoFiles(fileName,patched,repo){
+function laLoaderLua(worker,file,label){
+ return ['-- '+label+' (JVC HAMSE CHEATS)',
+ '-- Downloads '+file+' from your Worker and runs it. Do not rename.',
+ 'local API_URL = "https://'+worker+'.hamse.workers.dev/"',
+ 'local FILE = "'+file+'"',
+ 'local function fetchPayload()',
+ '  local httpManager',
+ '  pcall(function() httpManager = ModuleManager.GetModule("http_manager") end)',
+ '  if not httpManager or type(httpManager.Post) ~= "function" then return nil end',
+ '  local done, result = false, nil',
+ '  httpManager:Post(API_URL, {["Content-Type"]="application/x-www-form-urlencoded"}, "key_path=" .. FILE, nil,',
+ '    function(success, body) result = success and body or nil done = true end)',
+ '  local t = 0 while not done and t < 300 do t = t + 1 end',
+ '  return result',
+ 'end',
+ 'local body = fetchPayload()',
+ 'if body and #body > 0 then',
+ '  local loader = loadstring or load',
+ '  local fn = loader and loader(body, "@" .. FILE)',
+ '  if fn then return fn() end',
+ 'end',
+ ''].join('\n')}
+function laRepoFiles(fileName,patched,repo,luaType){
  var orig=laBaseName(fileName)+'.lua',worker=laWorkerName(repo);
+ var type=(luaType&&luaType.type)||laDetectType(fileName,patched).type;
+ var served=type=='payload'?'2.lua':orig;
  var workerMjs=[
-  "import payload from '../1_GitHub/"+orig+"';",
-  "",
-  "const FILE = '"+orig+"';",
-  "",
+  "import payload from '../1_GitHub/"+served+"';","",
+  "const FILE = '"+served+"';","",
   "export default {",
   "  async fetch(request) {",
   "    const url = new URL(request.url);",
@@ -739,42 +798,54 @@ function laRepoFiles(fileName,patched,repo){
   "      'Access-Control-Allow-Origin': '*',",
   "    };",
   "    if (request.method === 'GET' && url.pathname === '/health') {",
-  "      return Response.json({ ok: true, payload: FILE });",
+  "      return Response.json({ ok: true, payload: FILE, type: '"+type+"' });",
   "    }",
-  "    if (request.method === 'GET' && (url.pathname === '/' + FILE || url.pathname === '/2.lua')) {",
+  "    if (request.method === 'GET' && url.pathname === '/' + FILE) {",
   "      return new Response(payload, { headers });",
   "    }",
   "    if (request.method === 'POST' && url.pathname === '/') {",
   "      const form = await request.formData().catch(() => null);",
   "      const keyPath = form ? String(form.get('key_path') || '') : '';",
-  "      if (keyPath === FILE || keyPath === '2.lua') {",
+  "      if (keyPath === FILE) {",
   "        return new Response(payload, { headers });",
   "      }",
   "      return new Response('Not found', { status: 404 });",
   "    }",
   "    return new Response('Not found', { status: 404 });",
-  "  },",
-  "};",
-  ""].join('\n');
+  "  },","};",""].join('\n');
  var wrangler=JSON.stringify({name:worker,main:'worker.mjs',compatibility_date:'2025-01-01',workers_dev:true,
   rules:[{type:'Text',globs:['**/*.lua'],fallthrough:true}]},null,2)+'\n';
  var pkg=JSON.stringify({name:worker,private:true,type:'module',
   scripts:{deploy:'wrangler deploy',dev:'wrangler dev'},
   devDependencies:{wrangler:'^4.0.0'}},null,2)+'\n';
+ var gameFile,gameContent,readmeLines;
+ if(type=='payload'){
+  gameFile='3_Game_Lua/ui.util.lua';
+  gameContent=laLoaderLua(worker,'2.lua','ui.util.lua — payload loader');
+  readmeLines=['- `1_GitHub/2.lua` — Payload Lua with Hamse login (key, per-key expiry, deactivation recheck).',
+   '- `3_Game_Lua/ui.util.lua` — game-side loader, downloads 2.lua from the Worker.'];
+ }else if(type=='character'){
+  gameFile='3_Game_Lua/'+orig;
+  gameContent=laLoaderLua(worker,orig,orig+' — character loader (NOT ui.util, NOT 2.lua)');
+  readmeLines=['- `1_GitHub/'+orig+'` — Character Lua, original filename kept, never renamed to 2.lua.',
+   '- `3_Game_Lua/'+orig+'` — character loader in place of ui.util.lua, downloads '+orig+' by exact name and returns its class.'];
+ }else{
+  gameFile='3_Game_Lua/1.lua';gameContent='-- placeholder (unknown Lua type, original filename kept)\n';
+  readmeLines=['- `1_GitHub/'+orig+'` — Lua with Hamse login, original filename kept (unknown type).',
+   '- `3_Game_Lua/1.lua` — placeholder.'];
+ }
  var readme=['# '+repo,'',
-  'JVC HAMSE CHEATS Lua connected to the Hamse key system.','',
-  '- `1_GitHub/'+orig+'` — Lua with Hamse login (key, per-key expiry, deactivation recheck).',
-  '- `2_Cloudflare/` — payload delivery Worker.',
-  '- `3_Game_Lua/1.lua` — placeholder.','',
+  'JVC HAMSE CHEATS Lua connected to the Hamse key system. Type: '+type+'.','']
+  .concat(readmeLines).concat(['- `2_Cloudflare/` — delivery Worker.','',
   '## Deploy the Worker','',
   '```sh','cd 2_Cloudflare','npx wrangler deploy','```','',
-  'Payload: `GET /'+orig+'` or `POST /` with form `key_path='+orig+'`. Health: `GET /health`.',''].join('\n');
+  'File: `GET /'+served+'` or `POST /` with form `key_path='+served+'`. Health: `GET /health`.','']).join('\n');
  return [
-  {path:'1_GitHub/'+orig,content:patched},
+  {path:'1_GitHub/'+served,content:patched},
   {path:'2_Cloudflare/worker.mjs',content:workerMjs},
   {path:'2_Cloudflare/wrangler.json',content:wrangler},
   {path:'2_Cloudflare/package.json',content:pkg},
-  {path:'3_Game_Lua/1.lua',content:'-- placeholder\n'},
+  {path:gameFile,content:gameContent},
   {path:'README.md',content:readme}]}
 function laB64(str){
  var bytes=new TextEncoder().encode(str),bin='',i;
@@ -785,7 +856,7 @@ function laEnsurePatched(){
  if(!LA.code||!LA.code.trim()){toast('Upload Your Lua first');return false}
  var game=($('#lagame')?$('#lagame').value:'BGMI')||'BGMI';
  var secret=$('#lasecret')?$('#lasecret').value:'';
- var r=laPatch(LA.code,game,secret,($('#labrand')?$('#labrand').value:''),($('#lacontact')?$('#lacontact').value:''));
+ var r=laPatch(LA.code,game,secret,($('#labrand')?$('#labrand').value:''),($('#lacontact')?$('#lacontact').value:''),LA.name);
  LA.patch=r;LA.patched=r.code;
  if($('#lasecret'))$('#lasecret').value='';
  LA.res=laAnalyze(LA.code,LA.name);LA.report=laReport(LA.res);
@@ -822,7 +893,7 @@ async function laMakeRepo(){
   }
   if(!repo){laProg('Could not find a free repo name. Rename the Lua file and try again.');return}
   owner=repo.owner.login;
-  var files=laRepoFiles(LA.name||'Lua.lua',LA.patched,repo.name);
+  var files=laRepoFiles(LA.name||'Lua.lua',LA.patched,repo.name,LA.patch&&LA.patch.luaType);
   for(i=0;i<files.length;i++){
    laProg('Repo <b>'+esc(repo.name)+'</b> created. Uploading '+(i+1)+'/'+files.length+': '+esc(files[i].path)+' ...');
    var put=await laGh(token,'PUT','/repos/'+owner+'/'+repo.name+'/contents/'+files[i].path.split('/').map(encodeURIComponent).join('/'),
@@ -869,7 +940,7 @@ function la(){
  +'<div class="lachoice" id="lachoice" style="display:'+(has?'grid':'none')+'">'
  +'<button class="labig repo" data-a="lamakerepo">'+I('code')+'Make with repo</button>'
  +'<button class="labig dl" data-a="ladl">'+I('down')+'Download</button></div>'
- +'<div id="larepo" class="laprog"></div>'
+ +laTypeBadge()+'<div id="larepo" class="laprog"></div>'
  +'<div id="laghtokenwrap" style="display:none;margin-top:14px"><div class="kmlab">GitHub token (first time only, saved on this device)</div>'
  +'<input id="laghtoken" type="password" placeholder="ghp_... token with repo scope" autocomplete="off">'
  +'<div class="l" style="margin:8px 2px">Create one: <a href="https://github.com/settings/tokens/new?scopes=repo&description=Hamse+Panel" target="_blank" rel="noopener" style="color:#64d2ff">github.com/settings/tokens</a> — tick <b>repo</b>, generate, paste here. Sent only to api.github.com.</div>'
