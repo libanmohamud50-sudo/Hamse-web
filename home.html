@@ -202,7 +202,7 @@ if(!U.hamse)U.hamse={name:'hamse',pw:HH};
 var keys=ld('hw_keys',[]),refs=ld('hw_refs',[]),acts=ld('hw_act',[]),st=ld('hw_set',{snd:true,loader:''});
 var tab='Overview',q='';
 var TABS=[['Overview','home'],['Keys','key'],['Users','user'],['Referrals','link'],['Worker','code'],['Analytics','chart'],['Lua Analyzer','scan','Lua'],['Settings','gear']];
-var SUB={Overview:'',Keys:'Manage license keys',Users:'Account list',Referrals:'Referral codes',Worker:'Edit Cloudflare Worker code',Analytics:'Usage stats','Lua Analyzer':'Analyze Lua code safely — never executed',Settings:'Profile and preferences'};
+var SUB={Overview:'',Keys:'Manage license keys',Users:'Account list',Referrals:'Referral codes',Worker:'Edit Cloudflare Worker code',Analytics:'Usage stats','Lua Analyzer':'Upload Your Lua and connect it to your key',Settings:'Profile and preferences'};
 var IC={scan:'<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/>',check:'<path d="M4 12.5l5 5L20 6.5"/>',warn:'<path d="M12 4L2.5 20h19zM12 10v4M12 17.5v.5"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',up:'<path d="M12 16V4M6 10l6-6 6 6M4 20h16"/>',code:'<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/>',home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',key:'<circle cx="8" cy="16" r="4"/><path d="M11 13l9-9M17 7l3 3M14 10l3 3"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',phone:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',chart:'<path d="M6 20V10M12 20V4M18 20v-7"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',down:'<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/>',spk:'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 6.3M18.5 14.9c1.8.8 3 2.4 3 5.1"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',check:'<path d="M4 12.5l5 5L20 6.5"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',bolt:'<path d="M13 2L4.5 13.5H11L9.5 22 19 10h-6.5z"/>',flame:'<path d="M12 3c1 3-2 4.5-2 7a4 4 0 0 0 8 0c0-1.5-.5-2.5-1-3.5C18.5 8 20 10 20 13a8 8 0 1 1-16 0c0-5 5-6.5 8-10z"/>',shield:'<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/>',chev:'<path d="M9 5l7 7-7 7"/>',copy:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',power:'<path d="M12 3v8"/><path d="M6.3 6.5a8 8 0 1 0 11.4 0"/>',edit:'<path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M13.5 6.5l3 3"/>',plus:'<path d="M12 5v14M5 12h14"/>',out:'<path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M16 8l4 4-4 4M20 12H9"/>'};
 function I(n){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+IC[n]+'</svg>'}
 function save(){sv('hw_keys',keys);sv('hw_refs',refs);sv('hw_act',acts);sv('hw_users',U);sv('hw_set',st)}
@@ -294,7 +294,7 @@ function km2(){if(!kmk()){return `<div class="kmcard"><div class="kmhead"><span 
 function ld2(){return '<div class="card"><div class="chead"><span class="sic">'+I('down')+'</span><div><h3>Loader link</h3><div class="sub2">Download link for users</div></div></div><div class="l">Link</div><input id="lu" placeholder="https://..." value="'+esc(st.loader||'')+'"><button class="big p3" data-a="svl">Save</button>'+(st.loader?'<div class="row"><button class="btn" data-a="cp" data-v="'+esc(st.loader)+'">Copy</button></div>':'')+'</div>'}
 
 /* Lua Analyzer — 100% client-side, code is never executed or uploaded */
-var LA={code:'',name:'',res:null,report:''};
+var LA={code:'',name:'',res:null,report:'',patched:'',patch:null};
 function laCnt(code,re){var m=code.match(re);return m?m.length:0}
 function laCap(code,re){var m=code.match(re);return m?m[1]:null}
 function laAnalyze(code,name){
@@ -366,6 +366,107 @@ function laRender(){
  h+='<div class="card"><div class="chead"><span class="sic">'+I('link')+'</span><div><h3>URLs ('+a.urls.length+')</h3><div class="sub2">Servers found in code</div></div></div>'+(a.urls.length?a.urls.map(function(u){return '<div class="laurl">'+esc(u)+'</div>'}).join(''):'<div class="l">No URLs found</div>')+'</div>';
  h+='<div class="card"><div class="chead"><span class="sic">'+I('warn')+'</span><div><h3>Patterns</h3><div class="sub2">Risky / obfuscation indicators</div></div></div>'+r.pats.map(function(x){return row(x.name,String(x.count))}).join('')+row('Longest line',r.maxLine+' chars')+'</div>';
  return h}
+
+/* Upload Your Lua — Connect to My Key patcher (client-side only) */
+function laEscLua(v){return String(v).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/[\r\n]/g,'')}
+function laPatch(code,game,secret){
+ var before=laAnalyze(code,'before'),out=code,changes=[],warnings=[];
+ game=(game||'BGMI').trim()||'BGMI';
+ var recognized=/expiryPath|manualExpiry|periodicRecheck|expiryCheckPolicy|user_key|denyReason|configuredExpiry/.test(code)
+   || (/(url|server|endpoint|ConnectionURL)\s*=\s*["']https?:\/\//i.test(code) && /(game|secret|serial|token)/i.test(code));
+ if(!recognized){
+  return {code:code,recognized:false,changes:[],before:before,after:before,
+   warnings:['No auth/key config found in this Lua. Nothing was changed, so the code is not corrupted.',
+    'This Lua needs a login/auth section first (server URL, game, user_key, serial, secret). Add that section, then upload again and Connect to My Key will patch it.']};
+ }
+ function rep(re,fn,label){
+  var n=0;out=out.replace(re,function(){n++;return fn.apply(null,arguments)});
+  if(n)changes.push({label:label,count:n});return n}
+ // Server URL fields -> owner's key server (root POST). Logo/Telegram URLs untouched.
+ rep(/(?<![\w.\x27"])(url|serverUrl|serverURL|server_url|authUrl|authURL|endpoint|ConnectionURL|connectUrl|apiUrl|apiURL|server)\s*=\s*(["'])https?:\/\/[^"']*\2/gi,
+     function(m,f,q){return f+" = 'https://a.hamse.workers.dev'"},'Server URL -> https://a.hamse.workers.dev');
+ rep(/(?<![\w.\x27"])(url|serverUrl|serverURL|authUrl|endpoint|ConnectionURL)\s*=\s*(["'])[^"']*\/connect\2/gi,
+     function(m,f){return f+" = 'https://a.hamse.workers.dev'"},'Connect endpoint -> key server root');
+ // Game
+ rep(/(?<![\w.\x27"])game\s*=\s*(["'])[^"']*\1/g,function(){return "game = '"+laEscLua(game)+"'"},'Game -> '+game);
+ // Expiry config
+ rep(/(?<![\w.\x27"])expiryPath\s*=\s*(\{[^\}]*\}|nil|"[^"]*"|'[^']*')/g,function(){return 'expiryPath = {"data", "expires"}'},'expiryPath -> {"data", "expires"}');
+ rep(/(?<![\w.\x27"])manualExpiry\s*=\s*(nil|"[^"]*"|'[^']*')/g,function(){return 'manualExpiry = nil'},'manualExpiry fixed date removed (nil)');
+ rep(/(?<![\w.\x27"])periodicRecheck\s*=\s*(true|false)/g,function(){return 'periodicRecheck = true'},'periodicRecheck -> true');
+ rep(/(?<![\w.\x27"])expiryCheckPolicy\s*=\s*(["'])[^"']*\1/g,function(){return 'expiryCheckPolicy = "per_key_deadline"'},'expiryCheckPolicy -> per_key_deadline');
+ // Insert missing config fields after the auth URL line
+ var missing=[];
+ if(!/\bexpiryPath\s*=/.test(out))missing.push('expiryPath = {"data", "expires"}');
+ if(!/\bmanualExpiry\s*=/.test(out))missing.push('manualExpiry = nil');
+ if(!/\bperiodicRecheck\s*=/.test(out))missing.push('periodicRecheck = true');
+ if(!/\bexpiryCheckPolicy\s*=/.test(out))missing.push('expiryCheckPolicy = "per_key_deadline"');
+ if(missing.length){
+  var inserted=false;
+  out=out.replace(/^([ \t]*)((?:url|serverUrl|serverURL|authUrl|endpoint|ConnectionURL)\s*=\s*'https:\/\/a\.hamse\.workers\.dev'[^\n]*)$/mi,
+   function(m,ind,line){inserted=true;return line+'\n'+ind+missing.join(',\n'+ind)+','});
+  if(!inserted){
+   out=out.replace(/((?:url|serverUrl|serverURL|authUrl|endpoint|ConnectionURL)\s*=\s*'https:\/\/a\.hamse\.workers\.dev')/i,
+    function(m){inserted=true;return m+', '+missing.join(', ')});
+  }
+  if(inserted)changes.push({label:'Inserted missing config: '+missing.map(function(x){return x.split(' ')[0]}).join(', '),count:missing.length});
+  else warnings.push('Could not find the config table line to insert: '+missing.join('; ')+' — add these fields to the auth config manually.');
+ }
+ // Secret (local only, never reported)
+ if(secret){
+  var sn=rep(/(?<![\w.\x27"])(secret|apiSecret|authSecret)\s*=\s*(["'])[^"']*\2/gi,
+    function(m,f){return f+" = '"+laEscLua(secret)+"'"},'Secret replaced (value hidden)');
+  if(!sn)warnings.push('Secret entered but no secret field found in the Lua — add secret = \'...\' to the auth config. Value was not stored or shown.');
+ }else{
+  warnings.push('Secret left as-is: it must match your server secret, or login will fail. Enter it above (used only on this device, never stored) to replace it.');
+ }
+ // Deactivation handling
+ if(out.indexOf('Key has been Deactivated by admin')>=0){
+  changes.push({label:'Deactivation message already present',count:1});
+ }else{
+  var injected=false;
+  // Known variant: denyReason(reason) with a normalized `lower` variable
+  out=out.replace(/(local lower = reason[^\n]*\n)/,function(m){
+   injected=true;
+   return m+"                    if lower:find('deactivat', 1, true) or lower == 'inactive' or lower:find('banned', 1, true) then\n"
+          +"                        return 'Key has been Deactivated by admin'\n                    end\n"});
+  if(injected)changes.push({label:'Deactivation message injected into denyReason',count:1});
+  else warnings.push('Deactivation message could not be injected safely (auth structure not recognized). Server returns reason "deactivated"; add handling that shows "Key has been Deactivated by admin" and revokes the session.');
+ }
+ if(!/recheckDue|periodicRecheck\s*=\s*true/.test(out))
+  warnings.push('30s in-game recheck function not detected; periodicRecheck flag is set, but this auth variant may need its recheck loop added manually.');
+ else if(!/recheckDue/.test(out))
+  warnings.push('periodicRecheck = true is set. If this auth variant has no recheck loop, deactivation applies at next login; the 30s recheck loop could not be injected safely into unrecognized code.');
+ var after=laAnalyze(out,'after');
+ return {code:out,recognized:true,changes:changes,warnings:warnings,before:before,after:after};
+}
+function laPatchRender(){
+ var r=LA.patch;if(!r)return '';
+ var h='<div class="card"><div class="chead"><span class="sic">'+I('key')+'</span><div><h3>Connect to My Key — result</h3><div class="sub2">Health '+r.before.score+'/100 → '+r.after.score+'/100</div></div></div>';
+ if(r.changes.length)h+=r.changes.map(function(c){return '<div class="lachk"><span class="dot ok">'+I('check')+'</span><div><b>'+esc(c.label)+'</b><div class="d">'+c.count+' change'+(c.count==1?'':'s')+'</div></div></div>'}).join('');
+ else h+='<div class="l">No changes made.</div>';
+ if(r.warnings.length)h+=r.warnings.map(function(w){return '<div class="lachk"><span class="dot warn">'+I('warn')+'</span><div><b>Note</b><div class="d">'+esc(w)+'</div></div></div>'}).join('');
+ if(r.recognized)h+='<button class="big" data-a="ladl">'+I('down')+'Download patched Lua</button><div class="row"><button class="btn" data-a="lacopyp">Copy patched code</button></div>';
+ return h+'</div>';
+}
+function laConnect(){
+ var t=$('#lacode');LA.code=t?t.value:LA.code;
+ if(!LA.code.trim())return toast('Upload or paste Lua first');
+ var game=($('#lagame')?$('#lagame').value:'BGMI')||'BGMI';
+ var secret=$('#lasecret')?$('#lasecret').value:'';
+ var r=laPatch(LA.code,game,secret);
+ LA.patch=r;LA.patched=r.recognized?r.code:'';
+ if($('#lasecret'))$('#lasecret').value='';
+ LA.res=laAnalyze(LA.code,LA.name);LA.report=laReport(LA.res);
+ var box=$('#lares');if(box)box.innerHTML=laPatchRender()+laRender();
+ toast(r.recognized?'Connected to your key':'No auth config found');
+}
+function laDownload(){
+ if(!LA.patched)return toast('Connect to My Key first');
+ var name=(LA.name||'lua').replace(/\.(lua|txt)$/i,'')+'-hamse.lua';
+ var b=new Blob([LA.patched],{type:'text/plain'}),a=document.createElement('a');
+ a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();
+ setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},400);
+}
 function laSearch(q){
  var box=$('#lasearchres');if(!box)return;
  if(!q){box.innerHTML='';return}
@@ -388,14 +489,17 @@ function laRun(){
  var box=$('#lares');if(box)box.innerHTML=laRender();
  var sq=$('#lasearch');if(sq&&sq.value)laSearch(sq.value)}
 function la(){
- return '<div class="card"><div class="chead"><span class="sic">'+I('scan')+'</span><div><h3>Lua Analyzer</h3><div class="sub2">Private: runs on this device, never executes code</div></div></div>'
- +'<div class="ladrop" id="ladrop" data-a="laup" ondragover="event.preventDefault();this.classList.add(\'over\')" ondragleave="this.classList.remove(\'over\')" ondrop="laDrop(event)">'+I('up')+'<div>Tap to upload .lua / .txt<br>or drop file here</div><div id="laname" style="margin-top:6px;font-size:13px">'+esc(LA.name||'')+'</div></div>'
+ return '<div class="card"><div class="chead"><span class="sic">'+I('up')+'</span><div><h3>Upload Your Lua</h3><div class="sub2">Connect it to your key — private, on this device only</div></div></div>'
+ +'<div class="ladrop" id="ladrop" data-a="laup" ondragover="event.preventDefault();this.classList.add(\'over\')" ondragleave="this.classList.remove(\'over\')" ondrop="laDrop(event)">'+I('up')+'<div><b style="color:#fff;font-size:18px">Upload Your Lua</b><br>Tap to upload .lua / .txt, or drop file here</div><div id="laname" style="margin-top:6px;font-size:13px">'+esc(LA.name||'')+'</div></div>'
  +'<input type="file" id="lafile" accept=".lua,.txt,text/plain" style="display:none" onchange="laFile(this.files[0])">'
  +'<textarea id="lacode" spellcheck="false" placeholder="-- Paste Lua code here..." oninput="LA.code=this.value">'+esc(LA.code)+'</textarea>'
- +'<button class="big" data-a="laan">'+I('scan')+'Analyze</button>'
+ +'<div class="kmgrid2" style="margin-top:14px"><div><div class="kmlab">Game</div><input id="lagame" value="BGMI" autocapitalize="none" autocomplete="off"></div>'
+ +'<div><div class="kmlab">Secret (optional, never stored)</div><input id="lasecret" type="password" placeholder="Leave empty to keep Lua secret" autocomplete="off"></div></div>'
+ +'<button class="big" data-a="laconnect">'+I('key')+'Connect to My Key</button>'
+ +'<button class="big" data-a="laan" style="background:linear-gradient(135deg,#30d158,#64d2ff)">'+I('scan')+'Analyze</button>'
  +'<div class="row"><button class="btn" data-a="lacopy">Copy report</button><button class="btn red" data-a="laclear">Clear</button></div></div>'
  +'<div class="card"><div class="chead"><span class="sic">'+I('code')+'</span><div><h3>Search in code</h3><div class="sub2">Find text and line numbers</div></div></div><input id="lasearch" placeholder="Search..." autocapitalize="none" style="margin-bottom:6px"><div id="lasearchres"></div></div>'
- +'<div id="lares">'+laRender()+'</div>'}
+ +'<div id="lares">'+laPatchRender()+laRender()+'</div>'}
 
 
 function an(){
@@ -438,7 +542,10 @@ var A={
  laup:function(){var f=$('#lafile');if(f)f.click()},
  laan:function(){laRun()},
  lacopy:function(){if(!LA.report)return toast('Analyze first');copy(LA.report)},
- laclear:function(){LA={code:'',name:'',res:null,report:''};R()}
+ laconnect:function(){laConnect()},
+ ladl:function(){laDownload()},
+ lacopyp:function(){if(!LA.patched)return toast('Connect to My Key first');copy(LA.patched)},
+ laclear:function(){LA={code:'',name:'',res:null,report:'',patched:'',patch:null};R()}
 };
 document.addEventListener('click',function(e){
  var el=e.target.closest('[data-a]');if(!el)return;
