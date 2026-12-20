@@ -36,6 +36,9 @@ h2{margin:0 0 8px;font-size:32px;letter-spacing:-.025em;text-shadow:0 3px 18px r
 .google-small{width:auto;min-height:46px;margin:0 auto;padding:0 20px;font-size:14.5px;font-weight:600;gap:10px;background:rgba(0,0,0,.42);border-color:rgba(255,255,255,.34)}
 .google-small svg{width:19px;height:19px}
 .google-small .soon{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#ffb3ba;border:1px solid rgba(255,120,130,.55);border-radius:999px;padding:3px 8px}
+.google-create{min-height:56px;margin:0;font-size:16.5px;font-weight:650;gap:12px;background:rgba(0,0,0,.52);border-color:rgba(255,255,255,.40)}
+.google-create svg{width:23px;height:23px}
+.google-divider{margin:22px 0 16px}
 .divider{display:flex;align-items:center;gap:14px;margin:10px 0 22px;color:rgba(255,255,255,.62);font-size:13px}
 .divider:before,.divider:after{content:"";height:1px;flex:1;background:rgba(255,255,255,.22)}
 .field{position:relative;margin-bottom:15px;animation:fadeUp .5s ease both}
@@ -68,7 +71,7 @@ input:focus{border-color:#ff5a68;background:rgba(0,0,0,.44);box-shadow:0 0 0 3px
  .right{padding:26px 24px 30px;background:transparent}
  h2{font-size:28px}
  .pill{font-size:17.5px;min-height:58px}
- .google-small{font-size:14px;min-height:44px}
+ .google-create{font-size:16px;min-height:54px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -99,11 +102,6 @@ input:focus{border-color:#ff5a68;background:rgba(0,0,0,.44);box-shadow:0 0 0 3px
       <div class="field"><input id="pw" type="password" placeholder="Password" autocomplete="current-password"><button class="eye" type="button" data-eye="pw" aria-label="Show or hide password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.2A9.8 9.8 0 0 1 12 5c5 0 8.5 4.2 10 7a17.6 17.6 0 0 1-2.9 3.7M6.6 6.9A16.9 16.9 0 0 0 2 12c1.5 2.8 5 7 10 7 1.5 0 2.9-.4 4.1-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button></div>
       <div class="msg" id="formMsg" role="alert"></div><button class="btn" type="button" id="loginBtn">Login</button>
       <p class="alt">New here? <button type="button" data-go="create">Create account</button></p>
-      <div class="divider">or</div>
-      <button class="pill google-small" type="button" id="googleBtn">
-        <svg viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>
-        Continue with Google <span class="soon">Coming soon</span>
-      </button>
     </div>
 
     <div class="view" id="create">
@@ -114,11 +112,17 @@ input:focus{border-color:#ff5a68;background:rgba(0,0,0,.44);box-shadow:0 0 0 3px
       <div class="field"><input id="cpw" type="password" placeholder="Password" autocomplete="new-password"><button class="eye" type="button" data-eye="cpw" aria-label="Show or hide password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.2A9.8 9.8 0 0 1 12 5c5 0 8.5 4.2 10 7a17.6 17.6 0 0 1-2.9 3.7M6.6 6.9A16.9 16.9 0 0 0 2 12c1.5 2.8 5 7 10 7 1.5 0 2.9-.4 4.1-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button></div>
       <div class="field"><input id="cref" placeholder="Referral Code" autocomplete="off" autocapitalize="characters"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2.5a2.5 2.5 0 0 0 0 5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2.5a2.5 2.5 0 0 0 0-5V8z"/><path d="M14 6v2M14 11v2M14 16v2"/></svg></span></div>
       <div class="msg" id="createMsg" role="alert"></div><button class="btn" type="button" id="createBtn">Create account</button>
+
+      <div class="divider google-divider">or</div>
+      <button class="pill google-create" type="button" id="googleBtn">
+        <svg viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>
+        Continue with Google
+      </button>
       <p class="alt">Already have an account? <button type="button" data-go="form">Login</button></p>
     </div>
 
     <div class="view" id="google">
-      <button class="back" type="button" data-go="form">‹ Back</button>
+      <button class="back" type="button" data-go="create">‹ Back</button>
       <div class="check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div>
       <h2>Referral Code</h2>
       <p class="lead" id="gLead">Google-kaaga kadib, halkan referral code-ka geli si aad u sii socoto.</p>
@@ -229,9 +233,7 @@ function onGoogleCredential(resp){
 $('googleBtn').onclick=()=>{
   if(!GOOGLE_CLIENT_ID){
     googleUser=null;
-    $('gLead').textContent='Google sign-in weli lama xirin. Marka admin-ku Google Client ID ku daro, halkan waxaa ka soo bixi doona Gmail-yadaada.';
-    say('gMsg','Google sign-in needs connecting first. Use your username and password for now.');
-    return go('google');
+    return say('createMsg','Google sign-in is being connected. Please contact admin, or create your account with a referral code above.');
   }
   const start=()=>{
     google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,callback:onGoogleCredential});
