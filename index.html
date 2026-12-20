@@ -92,10 +92,12 @@ input:focus{border-color:#ff5a68;background:rgba(0,0,0,.44);box-shadow:0 0 0 3px
   </div>
 
   <div class="right">
-    <div class="view on" id="choice">
-      <h2>Login</h2>
-      <p class="lead">Welcome back. Enter your account to continue.</p>
-      <button class="pill" type="button" data-go="form">Log in another way</button>
+    <div class="view on" id="form">
+      <h2>Welcome back</h2>
+      <p class="lead">Enter your details to continue.</p>
+      <div class="field"><input id="un" placeholder="Username" autocomplete="username" autocapitalize="none"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c1.4-3.6 4.2-5.4 7.5-5.4s6.1 1.8 7.5 5.4"/></svg></span></div>
+      <div class="field"><input id="pw" type="password" placeholder="Password" autocomplete="current-password"><button class="eye" type="button" data-eye="pw" aria-label="Show or hide password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.2A9.8 9.8 0 0 1 12 5c5 0 8.5 4.2 10 7a17.6 17.6 0 0 1-2.9 3.7M6.6 6.9A16.9 16.9 0 0 0 2 12c1.5 2.8 5 7 10 7 1.5 0 2.9-.4 4.1-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button></div>
+      <div class="msg" id="formMsg" role="alert"></div><button class="btn" type="button" id="loginBtn">Login</button>
       <p class="alt">New here? <button type="button" data-go="create">Create account</button></p>
       <div class="divider">or</div>
       <button class="pill google-small" type="button" id="googleBtn">
@@ -104,18 +106,8 @@ input:focus{border-color:#ff5a68;background:rgba(0,0,0,.44);box-shadow:0 0 0 3px
       </button>
     </div>
 
-    <div class="view" id="form">
-      <button class="back" type="button" data-go="choice">‹ Back</button>
-      <h2>Welcome back</h2>
-      <p class="lead">Enter your details to continue.</p>
-      <div class="field"><input id="un" placeholder="Username" autocomplete="username" autocapitalize="none"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c1.4-3.6 4.2-5.4 7.5-5.4s6.1 1.8 7.5 5.4"/></svg></span></div>
-      <div class="field"><input id="pw" type="password" placeholder="Password" autocomplete="current-password"><button class="eye" type="button" data-eye="pw" aria-label="Show or hide password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.2A9.8 9.8 0 0 1 12 5c5 0 8.5 4.2 10 7a17.6 17.6 0 0 1-2.9 3.7M6.6 6.9A16.9 16.9 0 0 0 2 12c1.5 2.8 5 7 10 7 1.5 0 2.9-.4 4.1-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button></div>
-      <div class="msg" id="formMsg" role="alert"></div><button class="btn" type="button" id="loginBtn">Login</button>
-      <p class="alt">New here? <button type="button" data-go="create">Create account</button></p>
-    </div>
-
     <div class="view" id="create">
-      <button class="back" type="button" data-go="choice">‹ Back</button>
+      <button class="back" type="button" data-go="form">‹ Back</button>
       <h2>Create account</h2>
       <p class="lead">Enter a referral code from the admin to create your account.</p>
       <div class="field"><input id="cun" placeholder="Username" autocomplete="username" autocapitalize="none"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c1.4-3.6 4.2-5.4 7.5-5.4s6.1 1.8 7.5 5.4"/></svg></span></div>
@@ -126,7 +118,7 @@ input:focus{border-color:#ff5a68;background:rgba(0,0,0,.44);box-shadow:0 0 0 3px
     </div>
 
     <div class="view" id="google">
-      <button class="back" type="button" data-go="choice">‹ Back</button>
+      <button class="back" type="button" data-go="form">‹ Back</button>
       <div class="check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div>
       <h2>Referral Code</h2>
       <p class="lead" id="gLead">Google-kaaga kadib, halkan referral code-ka geli si aad u sii socoto.</p>
@@ -238,7 +230,7 @@ $('googleBtn').onclick=()=>{
   if(!GOOGLE_CLIENT_ID){
     googleUser=null;
     $('gLead').textContent='Google sign-in weli lama xirin. Marka admin-ku Google Client ID ku daro, halkan waxaa ka soo bixi doona Gmail-yadaada.';
-    say('gMsg','Google sign-in needs connecting first. Use "Log in another way" for now.');
+    say('gMsg','Google sign-in needs connecting first. Use your username and password for now.');
     return go('google');
   }
   const start=()=>{
