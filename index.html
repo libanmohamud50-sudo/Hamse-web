@@ -38,6 +38,8 @@ h2{margin:0 0 8px;font-size:32px;letter-spacing:-.025em;text-shadow:0 3px 18px r
 .google-small .soon{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#ffb3ba;border:1px solid rgba(255,120,130,.55);border-radius:999px;padding:3px 8px}
 .google-create{min-height:56px;margin:0;font-size:16.5px;font-weight:650;gap:12px;background:rgba(0,0,0,.52);border-color:rgba(255,255,255,.40)}
 .google-create svg{width:23px;height:23px}
+#googleOfficial{display:none;justify-content:center;margin-top:14px}
+#googleOfficial.on{display:flex}
 .google-divider{margin:22px 0 16px}
 .divider{display:flex;align-items:center;gap:14px;margin:10px 0 22px;color:rgba(255,255,255,.62);font-size:13px}
 .divider:before,.divider:after{content:"";height:1px;flex:1;background:rgba(255,255,255,.22)}
@@ -118,6 +120,7 @@ input:focus{border-color:#ff5a68;background:rgba(0,0,0,.44);box-shadow:0 0 0 3px
         <svg viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>
         Continue with Google
       </button>
+      <div id="googleOfficial" aria-label="Continue with Google"></div>
       <p class="alt">Already have an account? <button type="button" data-go="form">Login</button></p>
     </div>
 
@@ -136,13 +139,11 @@ input:focus{border-color:#ff5a68;background:rgba(0,0,0,.44);box-shadow:0 0 0 3px
 </main>
 <script>
 /* ===== Config =====
-   Paste your Google OAuth Web Client ID here to activate real Google sign-in.
-   Create it in Google Cloud Console > APIs & Services > Credentials >
-   OAuth client ID (Web application), and add this site's origin
-   (https://libanmohamud50-sudo.github.io) to Authorized JavaScript origins.
-   While this is empty, the Google button only shows the referral step with a
-   notice and never creates a session. */
-const GOOGLE_CLIENT_ID = '';
+   Google OAuth Web Client ID for project jvc-hamse-cheats.
+   Authorized JavaScript origin: https://libanmohamud50-sudo.github.io
+   This is a public identifier. Real Google sign-in is active: Google's own
+   account chooser returns a credential, then the referral step runs. */
+const GOOGLE_CLIENT_ID = '299378594187-6us3h0vo74fg9gbb67ufb8d87ohvj0cl.apps.googleusercontent.com';
 
 const $=id=>document.getElementById(id);
 const K='hw_users', S='hw_session', REFS='hw_refs';
@@ -224,7 +225,12 @@ function onGoogleCredential(resp){
   try{
     const payload=JSON.parse(atob(resp.credential.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
     if(!payload.email) throw new Error('no email');
-    googleUser={email:String(payload.email).toLowerCase(),name:payload.name||payload.email};
+    googleUser={email:String(payload.email).toLowerCase(),name:payload.name||payload.email,picture:payload.picture||''};
+    const existing=(g(K)||{})[googleUser.email];
+    if(existing){
+      if(existing.banned){ say('gMsg','This account has been banned.'); return go('google'); }
+      say('createMsg','Welcome back, '+existing.name+'.',true); return enter(googleUser.email);
+    }
     $('gLead').textContent='Google-kaaga kadib, halkan referral code-ka geli si aad u sii socoto.';
     say('gMsg','',true);
     go('google');
@@ -236,8 +242,16 @@ $('googleBtn').onclick=()=>{
     return say('createMsg','Google sign-in is being connected. Please contact admin, or create your account with a referral code above.');
   }
   const start=()=>{
-    google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,callback:onGoogleCredential});
-    google.accounts.id.prompt();
+    google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,callback:onGoogleCredential,auto_select:false,cancel_on_tap_outside:true});
+    google.accounts.id.prompt(n=>{
+      if(n&&(n.isNotDisplayed()||n.isSkippedMoment())){
+        /* One Tap suppressed (cooldown/no Google session): show Google's
+           official button, which opens Google's own account chooser. */
+        const wrap=$('googleOfficial'); wrap.classList.add('on'); wrap.innerHTML='';
+        google.accounts.id.renderButton(wrap,{type:'standard',theme:'filled_black',size:'large',text:'continue_with',shape:'pill',logo_alignment:'left',width:320});
+        say('createMsg','Tap the Google button below to choose your account.',true);
+      }
+    });
   };
   if(window.google&&google.accounts&&google.accounts.id) return start();
   const sc=document.createElement('script');
@@ -258,7 +272,7 @@ $('gContinue').onclick=()=>{
   const chk=checkReferral(code);
   if(chk.error) return say('gMsg',chk.error);
   consumeReferral(chk.refs,chk.ref);
-  users[key]={name:googleUser.name,email:googleUser.email,google:true,referralCode:code};
+  users[key]={name:googleUser.name,email:googleUser.email,picture:googleUser.picture||'',google:true,referralCode:code};
   s(K,users);
   say('gMsg','Account created. Welcome, '+googleUser.name+'.',true);
   enter(key);
