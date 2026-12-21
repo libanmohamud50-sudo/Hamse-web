@@ -199,6 +199,7 @@ details.laadv summary::-webkit-details-marker{display:none}
 @media(min-width:760px){body{padding-left:28px;padding-right:28px}.grid{grid-template-columns:repeat(4,1fr)}h1{font-size:46px}nav div{font-size:12px}}
 @media(max-width:380px){h1{font-size:34px}.n{font-size:38px}.bname{letter-spacing:1.4px;font-size:13px}.live{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.la-connect .sic,.la-connect svg{width:18px;height:18px;max-width:18px;max-height:18px;flex:0 0 18px;vertical-align:middle}
 </style></head><body>
 <div id="err"></div><div id="app"></div>
 <nav id="nav"></nav>
@@ -381,7 +382,48 @@ function laRender(){
 
 /* Upload Your Lua — Connect to My Key patcher (client-side only) */
 function laEscLua(v){return String(v).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/[\r\n]/g,'')}
-/* Login gate injector — adds JVC HAMSE CHEATS key login to Lua without auth */
+function laLuaTokens(code){
+ var a=[],i=0,n=code.length;
+ while(i<n){var c=code[i],st=i;
+  if(/\s/.test(c)){i++;continue}
+  if(code.substr(i,2)=='--'){
+   var lm=code.substr(i).match(/^--\[(=*)\[/);
+   if(lm){var close=']'+lm[1]+']',e=code.indexOf(close,i+lm[0].length);i=e<0?n:e+close.length}
+   else {i=code.indexOf('\n',i);if(i<0)i=n} a.push({t:'comment',s:st,e:i});continue}
+  if(c=='['){var bm=code.substr(i).match(/^\[(=*)\[/);if(bm){var bc=']'+bm[1]+']',be=code.indexOf(bc,i+bm[0].length);i=be<0?n:be+bc.length;a.push({t:'string',s:st,e:i});continue}}
+  if(c=='"'||c=="'"){i++;while(i<n){if(code[i]=='\\'){i+=2;continue}if(code[i]==c){i++;break}i++}a.push({t:'string',s:st,e:i});continue}
+  if(/[A-Za-z_]/.test(c)){i++;while(i<n&&/[A-Za-z0-9_]/.test(code[i]))i++;a.push({t:'id',v:code.slice(st,i),s:st,e:i});continue}
+  if(/[0-9]/.test(c)){i++;while(i<n&&/[A-Za-z0-9_.]/.test(code[i]))i++;a.push({t:'number',v:code.slice(st,i),s:st,e:i});continue}
+  i++;a.push({t:'p',v:c,s:st,e:i})
+ }
+ return a
+}
+function laLuaTables(code){
+ var ts=laLuaTokens(code),stack=[],out=[];
+ for(var i=0;i<ts.length;i++){var t=ts[i];if(t.t!='p')continue;
+  if(t.v=='{')stack.push(i);else if(t.v=='}'&&stack.length){var oi=stack.pop(),inside=ts.slice(oi+1,i),keys=[];
+   for(var j=0;j<inside.length-1;j++)if(inside[j].t=='id'&&inside[j+1].v=='=')keys.push(inside[j].v.toLowerCase());
+   if(keys.length)out.push({s:ts[oi].s,e:t.e,keys:keys,tokens:ts.slice(oi+1,i),depth:stack.length})
+  }}
+ return out
+}
+function laAuthTable(code){
+ var tables=laLuaTables(code),authKeys={user_key:1,license_key:1,licensekey:1,api_key:1,apikey:1,expiryPath:1,manualExpiry:1,periodicRecheck:1,expiryCheckPolicy:1,denyReason:1,configuredExpiry:1,serial:1,token:1,auth:1};
+ return tables.filter(function(t){var k=t.keys.map(function(x){return x.toLowerCase()});return k.some(function(x){return authKeys[x]})&&k.some(function(x){return /^(url|server|serverurl|server_url|authurl|auth_url|endpoint|connectionurl|connecturl|apiurl)$/.test(x)})})
+}
+function laReplaceAuthField(code,table,name,value){
+ var tokens=table.tokens,found=false,out=code,assign=[];
+ for(var i=0;i<tokens.length-1;i++)if(tokens[i].t=='id'&&tokens[i].v.toLowerCase()==name.toLowerCase()&&tokens[i+1].v=='='){
+  var j=i+2;if(!tokens[j])continue;var a=tokens[j].s,b=tokens[j].e;
+  if(tokens[j].v=='{' ){var dep=0;for(var z=j;z<tokens.length;z++){if(tokens[z].v=='{')dep++;if(tokens[z].v=='}'&&!--dep){b=tokens[z].e;break}}}
+  else if(tokens[j].v=='-'&&tokens[j+1]&&tokens[j+1].v=='nil')b=tokens[j+1].e;
+  else if(tokens[j].v=='-'&&tokens[j+1]&&tokens[j+1].v=='-')continue;
+  else if(tokens[j].t=='string'||tokens[j].t=='number'||tokens[j].t=='id')b=tokens[j].e;
+  else continue;assign.push({s:a,e:b,text:value});found=true;i=j
+ }
+ for(var q=assign.length-1;q>=0;q--)out=out.slice(0,assign[q].s)+assign[q].text+out.slice(assign[q].e);
+ return {code:out,found:found}
+}
 function laGate(game,secret){
  var g=laEscLua(game||'BGMI'),sec=laEscLua(secret||'');
  var L=[
@@ -536,11 +578,63 @@ function laGate(game,secret){
 " if t and t.AddTimer then t.AddTimer(__JVC_CFG.recheckEvery,function() __JVC.Tick() end) end end)",
 "__jvc_notify('JVC HAMSE CHEATS - Enter your key to sign in.')",
 "do local k=(type(_G.JVC_HAMSE_KEY)=='string' and _G.JVC_HAMSE_KEY) or __jvc_saved_key()",
-" if k then __jvc_verify(k,false) end end",
+" if k then __jvc_verify(k,false) elseif type(_G.JVCHamseKeyPrompt)=='function' then pcall(_G.JVCHamseKeyPrompt,function(v) if type(v)=='string' and v~='' then __jvc_verify(v,false) end end) end end",
 ];
  return L.join('\n');
 }
+function laWrapGateCharacter(code,game,secret){
+ return laGate(game,secret)+'\nlocal function __JVC_CHARACTER(...)\n'+code+'\nend\nlocal __jvc_mod=nil\nlocal function __jvc_get() if not __JVC.authorized then return nil end if __jvc_mod==nil then __jvc_mod=__JVC_CHARACTER() end return __jvc_mod end\nif __JVC.authorized then return __jvc_get() end\nreturn setmetatable({},{__index=function(_,k) local m=__jvc_get(); if m then return m[k] end; return function(...) local x=__jvc_get(); if x and type(x[k])==\'function\' then return x[k](...) end end end,__call=function(_,...) local m=__jvc_get(); if m then return m(...) end end})\n'
+}
+function laWrapGate(code,game,secret){
+ return laGate(game,secret)+'\nlocal function __JVC_PAYLOAD(...)\n'+code+'\nend\n__jvc_payload=__JVC_PAYLOAD\nif __JVC.authorized and not __JVC.started then __JVC.started=true; return __jvc_payload() end\nreturn __JVC\n'
+}
 
+/* Rebrand only Lua string/comment content; preserve Lua syntax and remain idempotent. */
+function laRebrand(code,brand,contact){
+ brand=(brand||'JVC HAMSE CHEATS').trim()||'JVC HAMSE CHEATS';contact=(contact||'@hamsecheatsvip').trim()||'@hamsecheatsvip';if(contact[0]!='@')contact='@'+contact;
+ var credit=brand,changes={},order=[];
+ function replaceText(t,isString){var old=t;
+  t=t.replace(/(?:https?:\/\/)?(?:www\.)?(?:t\.me|telegram\.me)\/[A-Za-z0-9_]+/gi,'https://t.me/'+contact.slice(1));
+  t=t.replace(/(?:https?:\/\/)?(?:www\.)?(?:discord\.gg|discord\.com\/invite)\/[A-Za-z0-9-]+/gi,'https://t.me/'+contact.slice(1));
+  t=t.replace(/\b(Created|Made|Developed|Coded|Designed|Powered|Written)(\s+by\s+)(@?[A-Za-z][A-Za-z0-9_.-]*(?:\s+(?:[A-Z][A-Za-z0-9_.-]*|CHEATS|HACKS?|MODS?|PANEL|ESP|TEAM)){0,3})/gi,function(_,a,b){return a+b+credit});
+  t=t.replace(/\b(Credits?|Developer|Owner|Author|Admin|By)(\s*[:\-]\s*)(@?[A-Za-z][A-Za-z0-9_.-]*(?:\s+[A-Z][A-Za-z0-9_.-]*){0,3})/gi,function(_,a,b){return a+b+credit});
+  t=t.replace(/(©|\(c\)|Copyright)\s*(\d{4}\s*)?([A-Za-z][A-Za-z0-9_.-]*(?:\s+[A-Z][A-Za-z0-9_.-]*){0,2})/gi,function(_,a,b){return a+' '+(b||'')+credit});
+  t=t.replace(/\b([A-Z][A-Za-z0-9]+(?:\s+[A-Z][A-Za-z0-9]+){0,2})\s+(CHEATS|CHEAT|HACKS|HACK|MODS|MOD|PANEL|ESP|LOADER)\b/g,function(m,n,s){return (/^(JVC\s+)?HAMSE$/i.test(n)||(''+n+' '+s).toUpperCase()==brand.toUpperCase())?m:brand});
+  t=t.replace(/(?<![\w.])@[A-Za-z][A-Za-z0-9_.]{2,}/g,function(m){return m.toLowerCase()==contact.toLowerCase()?m:contact});
+  if(old!==t){var key=old+'\u0001'+t;if(!changes[key]){changes[key]={old:old,new:t,count:0};order.push(key)}changes[key].count++}return t
+ }
+ var out='',i=0,n=code.length;
+ while(i<n){var c=code[i],c2=code.substr(i,2);
+  if(c2=='--'){var lm=code.substr(i).match(/^--\[(=*)\[/);if(lm){var cl=']'+lm[1]+']',e=code.indexOf(cl,i+lm[0].length);if(e<0){out+=code.slice(i);break}out+=code.slice(i,i+lm[0].length)+replaceText(code.slice(i+lm[0].length,e),false)+cl;i=e+cl.length;continue}var le=code.indexOf('\n',i);if(le<0)le=n;out+='--'+replaceText(code.slice(i+2,le),false);i=le;continue}
+  if(c=='['){var sm=code.substr(i).match(/^\[(=*)\[/);if(sm){var sc=']'+sm[1]+']',se=code.indexOf(sc,i+sm[0].length);if(se<0){out+=code.slice(i);break}out+=sm[0]+replaceText(code.slice(i+sm[0].length,se),true)+sc;i=se+sc.length;continue}}
+  if(c=='"'||c=="'"){var j=i+1;while(j<n){if(code[j]=='\\'){j+=2;continue}if(code[j]==c)break;j++}out+=c+replaceText(code.slice(i+1,j),true)+(code[j]==c?c:'');i=code[j]==c?j+1:j;continue}out+=c;i++
+ }
+ return {code:out,changes:order.map(function(k){var x=changes[k];return {label:'Rebrand text updated',count:x.count}})}
+}
+function laPatch(code,game,secret,brand,contact,fileName){
+ var original=String(code||''),luaType=laDetectType(fileName||LA.name,original),before=laAnalyze(original,'before');
+ var rb=laRebrand(original,brand||'JVC HAMSE CHEATS',contact||'@hamsecheatsvip'),out=rb.code,changes=rb.changes.slice(),warnings=[];
+ game=(game||'BGMI').trim()||'BGMI';var tables=laAuthTable(out);
+ if(!tables.length){var wrapped=luaType.type=='character'?laWrapGateCharacter(out,game,secret||''):laWrapGate(out,game,secret||'');
+  var gw=['Server-authoritative key login gate added; key is supplied through panel/server login, not embedded in this Lua.'];
+  if(!secret)gw.push('Secret field is empty; server remains authoritative. No previous secret was copied.');
+  return {code:wrapped,recognized:true,gate:true,luaType:luaType,changes:changes.concat([{label:'Server-authoritative login gate added',count:1},{label:'Original Lua body preserved and delegated',count:1}]),before:before,after:laAnalyze(wrapped,'after'),warnings:gw}}
+ // Work on auth tables only. Re-find each range after every replacement.
+ var authKeyNames=/^(url|serverurl|server_url|authurl|auth_url|endpoint|connectionurl|connecturl|apiurl|server)$/i;
+ var fields=laLuaTokens(out),selected=laAuthTable(out),authRange=selected[0];
+ if(authRange){for(var ix=0;ix<authRange.tokens.length-1;ix++){var tk=authRange.tokens[ix];if(tk.t=='id'&&authKeyNames.test(tk.v)&&authRange.tokens[ix+1].v=='='){
+   var val=authRange.tokens[ix+2];if(val&&val.t=='string'){var raw=out.slice(val.s,val.e);if(/^(['"])(?:https?:\/\/|\/\/)/i.test(raw)){out=out.slice(0,val.s)+"'https://a.hamse.workers.dev'"+out.slice(val.e);changes.push({label:'Auth server endpoint updated',count:1});break}}
+  }} }
+ selected=laAuthTable(out);authRange=selected[0];
+ if(authRange){var fieldMap=[['game',"'"+laEscLua(game)+"'"],['expiryPath','{"data","expires"}'],['manualExpiry','nil'],['periodicRecheck','true'],['expiryCheckPolicy','"per_key_deadline"']];
+  fieldMap.forEach(function(pair){var fresh=laAuthTable(out)[0];if(!fresh)return;var r=laReplaceAuthField(out,fresh,pair[0],pair[1]);if(r.found)out=r.code});
+  var fresh=laAuthTable(out)[0];if(fresh){var existing={};fresh.tokens.forEach(function(t,i){if(t.t=='id'&&fresh.tokens[i+1]&&fresh.tokens[i+1].v=='=')existing[t.v.toLowerCase()]=true});
+   var required=[['game',"'"+laEscLua(game)+"'"],['expiryPath','{"data","expires"}'],['manualExpiry','nil'],['periodicRecheck','true'],['expiryCheckPolicy','"per_key_deadline"']],missing=required.filter(function(x){return !existing[x[0].toLowerCase()]});
+   if(missing.length){var pos=fresh.e-1,prev=out.slice(fresh.s,pos).trimEnd(),comma=prev.slice(-1)==','?'':',';out=out.slice(0,pos)+comma+' '+missing.map(function(x){return x[0]+'='+x[1]}).join(', ')+out.slice(pos);changes.push({label:'Missing auth fields added to verified table',count:missing.length})}}
+  fresh=laAuthTable(out)[0];if(fresh){var sr=laReplaceAuthField(out,fresh,'secret',"'"+laEscLua(secret||'')+"'");if(sr.found){out=sr.code;if(!secret)warnings.push('Previous auth secret cleared; server is authoritative.')}else if(!secret)warnings.push('Auth secret field is absent; server remains authoritative.');else warnings.push('Secret supplied but no auth secret field was found; not embedded.')}
+ }
+ var after=laAnalyze(out,'after');return {code:out,recognized:true,luaType:luaType,changes:changes,warnings:warnings,before:before,after:after}
+}
 /* Lua type detection — Payload (2.lua via ui.util.lua) vs Character (BRPlayerCharacterBase) */
 function laDetectType(name,code){
  name=String(name||'');code=String(code||'');
@@ -569,161 +663,6 @@ function laTypeBadge(){
  var t=laDetectType(LA.name,LA.code);LA.luaType=t;
  var col=t.type=='character'?'#ff9f0a':t.type=='payload'?'#30d158':'#8e8e93';
  return '<div id="latype" style="margin-top:12px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid '+col+'55"><b style="color:'+col+'">'+esc(t.label)+'</b><div class="l" style="margin-top:2px">'+esc(t.reason)+(t.type=='character'?' — name kept exactly, never renamed to 2.lua, no ui.util payload path.':t.type=='payload'?' — repo uses 1_GitHub/2.lua + 3_Game_Lua/ui.util.lua loader.':' — original filename kept.')+'</div>'+(t.mismatch?'<div class="l" style="color:#ff9f0a;margin-top:4px">'+esc(t.mismatch)+'</div>':'')+'</div>'}
-function laWrapGateCharacter(code,game,secret){
- return laGate(game,secret)+'\nlocal function __JVC_CHARACTER(...)\n'+code+'\nend\nlocal __jvc_mod=nil\nlocal function __jvc_get()\n if not __JVC.authorized then return nil end\n if __jvc_mod==nil then __jvc_mod=__JVC_CHARACTER() end\n return __jvc_mod\nend\nif __JVC.authorized then return __jvc_get() end\nreturn setmetatable({},{\n __index=function(_,k) local m=__jvc_get() if m then return m[k] end return function() end end,\n __call=function(_,...) local m=__jvc_get() if m then return m(...) end end\n})\n'}
-
-function laWrapGate(code,game,secret){
- return laGate(game,secret)+'\nlocal function __JVC_PAYLOAD(...)\n'+code+'\nend\n__jvc_payload=__JVC_PAYLOAD\nif __JVC.authorized and not __JVC.started then __JVC.started=true __jvc_payload() end\n';
-}
-
-/* Upload Your Lua — automatic rebranding to JVC HAMSE CHEATS (strings/comments only) */
-function laRebrand(code,brand,contact){
- brand=(brand||'JVC HAMSE CHEATS').trim()||'JVC HAMSE CHEATS';
- contact=(contact||'@hamsecheatsvip').trim()||'@hamsecheatsvip';
- if(contact[0]!='@')contact='@'+contact;
- var handle=contact.slice(1),tg='https://t.me/'+handle;
- var credit=(brand=='JVC HAMSE CHEATS')?'Jvc hamse cheats':brand;
- var counts={},order=[];
- function note(oldV,newV){if(!oldV||oldV==newV)return;var k=oldV+'\u0001'+newV;
-  if(!counts[k]){counts[k]={old:oldV,new:newV,count:0};order.push(k)}counts[k].count++}
- function sub(text,re,fn){return text.replace(re,function(){var m=arguments[0],r=fn.apply(null,arguments);
-  if(r!==m)note(m,r);return r})}
- var skipName={PREMIUM:1,VIP:1,PRO:1,FREE:1,BGMI:1,PUBG:1,AIMBOT:1,WALLHACK:1,SPEED:1,RECOIL:1,ESP:1,PANEL:1,CHEATS:1,CHEAT:1,HACK:1,MOD:1,LOADER:1,THE:1,MY:1,NEW:1,BEST:1,ULTIMATE:1};
- function fixText(t,isString){
-  // Logo/banner image URL of another brand -> text branding
-  if(isString&&/^https?:\/\/[^\s"']+\.(png|jpe?g|webp|gif)(\?[^\s"']*)?$/i.test(t.trim())
-     &&/(logo|brand|banner|watermark)/i.test(t)&&!/hamse|jvc/i.test(t)){
-   note(t.trim(),brand);return brand}
-  // Social / credit links -> his Telegram
-  t=sub(t,/(?:https?:\/\/)?(?:www\.)?(?:t\.me|telegram\.me)\/[A-Za-z0-9_]+/gi,function(){return tg});
-  t=sub(t,/(?:https?:\/\/)?(?:www\.)?(?:discord\.gg|discord\.com\/invite)\/[A-Za-z0-9-]+/gi,function(){return tg});
-  t=sub(t,/(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:@|channel\/|c\/)|youtu\.be\/|instagram\.com\/|tiktok\.com\/@|facebook\.com\/|twitter\.com\/|x\.com\/)[A-Za-z0-9_.\-]+/gi,function(){return tg});
-  // Credit lines: Created/Made/Developed/Coded/Designed/Powered/Written by X
-  t=sub(t,/\b(Created|Made|Developed|Coded|Designed|Powered|Written)(\s+by\s+)(@?[A-Za-z][A-Za-z0-9_.-]*(?:\s+(?:[A-Z][A-Za-z0-9_.-]*|CHEATS|HACKS?|MODS?|PANEL|ESP|TEAM|Team)){0,3})/g,
-   function(m,v,by){return v+by+credit});
-  // Credit:/Developer:/Owner:/Author:/Admin:/By: X
-  t=sub(t,/\b(Credits?|Developer|Owner|Author|Admin|By)(\s*[:\-]\s*)(@?[A-Za-z][A-Za-z0-9_.-]*(?:\s+(?:[A-Z][A-Za-z0-9_.-]*|CHEATS|HACKS?|MODS?|PANEL|ESP|TEAM|Team)){0,3})/g,
-   function(m,v,sep){return v+sep+credit});
-  // Copyright watermark
-  t=sub(t,/(©|\(c\)|Copyright)\s*(\d{4}\s*)?([A-Za-z][A-Za-z0-9_.-]*(?:\s+[A-Z][A-Za-z0-9_.-]*){0,2})/g,
-   function(m,c,y){return c+' '+(y||'')+credit});
-  // Brand titles: NAME CHEATS/HACK/MOD/PANEL/ESP/LOADER (not features/games/his brand)
-  t=sub(t,/\b([A-Z][A-Za-z0-9]{1,}(?:\s+[A-Z][A-Za-z0-9]+){0,2})\s+(CHEATS|CHEAT|HACKS|HACK|MODS|MOD|PANEL|ESP|LOADER)\b/g,
-   function(m,name,suf){
-    var words=name.split(/\s+/),up=words.map(function(w){return w.toUpperCase()});
-    if(up.join(' ')+' '+suf==brand.toUpperCase())return m;
-    if(skipName[up[0]]||skipName[up[up.length-1]])return m;
-    if(/^(JVC\s+)?HAMSE$/i.test(name))return m;
-    return brand});
-  // Handles @name -> his contact (not emails: no word/dot before @)
-  t=sub(t,/(?<![\w.])@[A-Za-z][A-Za-z0-9_.]{2,}/g,function(m){
-   return m.toLowerCase()==contact.toLowerCase()?m:contact});
-  return t}
- // Tokenize: only string literals and comments are transformed; identifiers untouched
- var out='',i=0,n=code.length;
- while(i<n){
-  var c=code[i],c2=code.substr(i,2);
-  if(c2=='--'){
-   var lm=code.substr(i).match(/^--\[(=*)\[/);
-   if(lm){var close=']'+lm[1]+']',e=code.indexOf(close,i+lm[0].length);
-    if(e<0)e=n-close.length;
-    out+=code.slice(i,i+lm[0].length)+fixText(code.slice(i+lm[0].length,e),false)+close;i=e+close.length;continue}
-   var le=code.indexOf('\n',i);if(le<0)le=n;
-   out+='--'+fixText(code.slice(i+2,le),false);i=le;continue}
-  if(c=='['){var sm=code.substr(i).match(/^\[(=*)\[/);
-   if(sm){var sc=']'+sm[1]+']',se=code.indexOf(sc,i+sm[0].length);
-    if(se<0)se=n-sc.length;
-    out+=sm[0]+fixText(code.slice(i+sm[0].length,se),true)+sc;i=se+sc.length;continue}}
-  if(c=='"'||c=="'"){
-   var j=i+1;while(j<n){if(code[j]=='\\'){j+=2;continue}if(code[j]==c||code[j]=='\n')break;j++}
-   out+=c+fixText(code.slice(i+1,j),true)+(code[j]==c?c:'');i=code[j]==c?j+1:j;continue}
-  out+=c;i++}
- var changes=order.map(function(k){var x=counts[k];
-  return {label:'Rebrand: "'+x.old+'" -> "'+x.new+'"',count:x.count}});
- return {code:out,changes:changes};
-}
-function laPatch(code,game,secret,brand,contact,fileName){
- var luaType=laDetectType(fileName||LA.name,code);
- var before=laAnalyze(code,'before');
- var rb=laRebrand(code,brand,contact);code=rb.code;
- var out=code,changes=rb.changes.slice(),warnings=[];
- game=(game||'BGMI').trim()||'BGMI';
- var recognized=/expiryPath|manualExpiry|periodicRecheck|expiryCheckPolicy|user_key|denyReason|configuredExpiry/.test(code)
-   || (/(url|server|endpoint|ConnectionURL)\s*=\s*["']https?:\/\//i.test(code) && /(game|secret|serial|token)/i.test(code));
- if(!recognized){
-  var obf=/loadstring/.test(code)||before.longLines>20;
-  var wrapped=luaType.type=='character'?laWrapGateCharacter(code,game,secret):laWrapGate(code,game,secret);
-  var gw=['Login gate added: JVC HAMSE CHEATS key login now runs first, original Lua only runs after successful login.',
-   'Saved key is reused automatically; otherwise call JVCHamseLogin(key) from your loader UI, or set _G.JVC_HAMSE_KEY before running.'];
-  if(obf)gw.push('This Lua looks obfuscated/unrecognized: gate-wrap still works, but if it contains an old login inside, double-login is possible.');
-  if(!secret)gw.push('Login gate connected without secret: your server is authoritative (status + token + expiry + deactivation). Optional secret in Advanced adds MD5 token check.');
-  var gafter=laAnalyze(wrapped,'after');
-  if(luaType.mismatch)gw.unshift(luaType.mismatch);
-  if(luaType.type=='character')gw.push('Character Lua: original filename and return/class preserved — gate returns the real class after login, placeholder table before login. Never renamed to 2.lua.');
-  return {code:wrapped,recognized:true,gate:true,luaType:luaType,changes:changes.concat([{label:'JVC HAMSE CHEATS login gate injected (server https://a.hamse.workers.dev)',count:1},{label:'Original Lua wrapped — runs only after login',count:1},{label:'Per-key expiry + 30s recheck + deactivation message',count:1}]),before:before,after:gafter,warnings:gw};
- }
- function rep(re,fn,label){
-  var n=0;out=out.replace(re,function(){n++;return fn.apply(null,arguments)});
-  if(n)changes.push({label:label,count:n});return n}
- // Server URL fields -> owner's key server (root POST). Logo/Telegram URLs untouched.
- rep(/(?<![\w.\x27"])(url|serverUrl|serverURL|server_url|authUrl|authURL|endpoint|ConnectionURL|connectUrl|apiUrl|apiURL|server)\s*=\s*(["'])https?:\/\/[^"']*\2/gi,
-     function(m,f,q){return f+" = 'https://a.hamse.workers.dev'"},'Server URL -> https://a.hamse.workers.dev');
- rep(/(?<![\w.\x27"])(url|serverUrl|serverURL|authUrl|endpoint|ConnectionURL)\s*=\s*(["'])[^"']*\/connect\2/gi,
-     function(m,f){return f+" = 'https://a.hamse.workers.dev'"},'Connect endpoint -> key server root');
- // Game
- rep(/(?<![\w.\x27"])game\s*=\s*(["'])[^"']*\1/g,function(){return "game = '"+laEscLua(game)+"'"},'Game -> '+game);
- // Expiry config
- rep(/(?<![\w.\x27"])expiryPath\s*=\s*(\{[^\}]*\}|nil|"[^"]*"|'[^']*')/g,function(){return 'expiryPath = {"data", "expires"}'},'expiryPath -> {"data", "expires"}');
- rep(/(?<![\w.\x27"])manualExpiry\s*=\s*(nil|"[^"]*"|'[^']*')/g,function(){return 'manualExpiry = nil'},'manualExpiry fixed date removed (nil)');
- rep(/(?<![\w.\x27"])periodicRecheck\s*=\s*(true|false)/g,function(){return 'periodicRecheck = true'},'periodicRecheck -> true');
- rep(/(?<![\w.\x27"])expiryCheckPolicy\s*=\s*(["'])[^"']*\1/g,function(){return 'expiryCheckPolicy = "per_key_deadline"'},'expiryCheckPolicy -> per_key_deadline');
- // Insert missing config fields after the auth URL line
- var missing=[];
- if(!/\bexpiryPath\s*=/.test(out))missing.push('expiryPath = {"data", "expires"}');
- if(!/\bmanualExpiry\s*=/.test(out))missing.push('manualExpiry = nil');
- if(!/\bperiodicRecheck\s*=/.test(out))missing.push('periodicRecheck = true');
- if(!/\bexpiryCheckPolicy\s*=/.test(out))missing.push('expiryCheckPolicy = "per_key_deadline"');
- if(missing.length){
-  var inserted=false;
-  out=out.replace(/^([ \t]*)((?:url|serverUrl|serverURL|authUrl|endpoint|ConnectionURL)\s*=\s*'https:\/\/a\.hamse\.workers\.dev'[^\n]*)$/mi,
-   function(m,ind,line){inserted=true;return line+'\n'+ind+missing.join(',\n'+ind)+','});
-  if(!inserted){
-   out=out.replace(/((?:url|serverUrl|serverURL|authUrl|endpoint|ConnectionURL)\s*=\s*'https:\/\/a\.hamse\.workers\.dev')/i,
-    function(m){inserted=true;return m+', '+missing.join(', ')});
-  }
-  if(inserted)changes.push({label:'Inserted missing config: '+missing.map(function(x){return x.split(' ')[0]}).join(', '),count:missing.length});
-  else warnings.push('Could not find the config table line to insert: '+missing.join('; ')+' — add these fields to the auth config manually.');
- }
- // Secret (local only, never reported)
- if(secret){
-  var sn=rep(/(?<![\w.\x27"])(secret|apiSecret|authSecret)\s*=\s*(["'])[^"']*\2/gi,
-    function(m,f){return f+" = '"+laEscLua(secret)+"'"},'Secret replaced (value hidden)');
-  if(!sn)warnings.push('Secret entered but no secret field found in the Lua — add secret = \'...\' to the auth config. Value was not stored or shown.');
- }else{
-  warnings.push('Existing secret kept. If it does not match your server secret, add yours in Advanced (used only on this device, never stored).');
- }
- // Deactivation handling
- if(out.indexOf('Key has been Deactivated by admin')>=0){
-  changes.push({label:'Deactivation message already present',count:1});
- }else{
-  var injected=false;
-  // Known variant: denyReason(reason) with a normalized `lower` variable
-  out=out.replace(/(local lower = reason[^\n]*\n)/,function(m){
-   injected=true;
-   return m+"                    if lower:find('deactivat', 1, true) or lower == 'inactive' or lower:find('banned', 1, true) then\n"
-          +"                        return 'Key has been Deactivated by admin'\n                    end\n"});
-  if(injected)changes.push({label:'Deactivation message injected into denyReason',count:1});
-  else warnings.push('Deactivation message could not be injected safely (auth structure not recognized). Server returns reason "deactivated"; add handling that shows "Key has been Deactivated by admin" and revokes the session.');
- }
- if(!/recheckDue|periodicRecheck\s*=\s*true/.test(out))
-  warnings.push('30s in-game recheck function not detected; periodicRecheck flag is set, but this auth variant may need its recheck loop added manually.');
- else if(!/recheckDue/.test(out))
-  warnings.push('periodicRecheck = true is set. If this auth variant has no recheck loop, deactivation applies at next login; the 30s recheck loop could not be injected safely into unrecognized code.');
- var after=laAnalyze(out,'after');
- if(luaType.mismatch)warnings.unshift(luaType.mismatch);
- if(luaType.type=='character')changes.push({label:'Character Lua recognized — filename/return kept, no 2.lua conversion',count:1});
- return {code:out,recognized:true,luaType:luaType,changes:changes,warnings:warnings,before:before,after:after};
-}
 function laPatchRender(){
  var r=LA.patch;if(!r)return '';
  var h='<div class="card"><div class="chead"><span class="sic">'+I('key')+'</span><div><h3>Connect to My Key — result</h3><div class="sub2">Health '+r.before.score+'/100 → '+r.after.score+'/100</div></div></div>';
@@ -761,27 +700,16 @@ function laRepoName(name){
  var r='Jvc_hamse_'+b+'_lua';return r.slice(0,90).replace(/_+$/,'')}
 function laWorkerName(repo){return repo.toLowerCase().replace(/_/g,'-').slice(0,63).replace(/-+$/,'')}
 function laLoaderLua(worker,file,label){
- return ['-- '+label+' (JVC HAMSE CHEATS)',
- '-- Downloads '+file+' from your Worker and runs it. Do not rename.',
- 'local API_URL = "https://'+worker+'.hamse.workers.dev/"',
- 'local FILE = "'+file+'"',
- 'local function fetchPayload()',
- '  local httpManager',
- '  pcall(function() httpManager = ModuleManager.GetModule("http_manager") end)',
- '  if not httpManager or type(httpManager.Post) ~= "function" then return nil end',
- '  local done, result = false, nil',
- '  httpManager:Post(API_URL, {["Content-Type"]="application/x-www-form-urlencoded"}, "key_path=" .. FILE, nil,',
- '    function(success, body) result = success and body or nil done = true end)',
- '  local t = 0 while not done and t < 300 do t = t + 1 end',
- '  return result',
- 'end',
- 'local body = fetchPayload()',
- 'if body and #body > 0 then',
- '  local loader = loadstring or load',
- '  local fn = loader and loader(body, "@" .. FILE)',
- '  if fn then return fn() end',
- 'end',
- ''].join('\n')}
+ return ['-- '+label+' (JVC HAMSE CHEATS)','-- Downloads '+file+' asynchronously and runs it only in the HTTP callback.',
+ 'local API_URL = "https://'+worker+'.hamse.workers.dev/"','local FILE = "'+file+'"',
+ 'local __jvc_proxy = {}','local function __jvc_load()','  local httpManager',
+ '  pcall(function() local MM=rawget(_G,"ModuleManager"); if MM and MM.GetModule then httpManager=MM.GetModule(MM.CommonModuleConfig.http_manager) end end)',
+ '  if not httpManager or type(httpManager.Post) ~= "function" then return end',
+ '  httpManager:Post(API_URL,{["Content-Type"]="application/x-www-form-urlencoded"},"key_path="..FILE,nil,function(success,body)',
+ '    if not success or type(body)~="string" or #body==0 then return end',
+ '    local loader=loadstring or load; local fn=loader and loader(body,"@"..FILE); if not fn then return end',
+ '    local ok,result=pcall(fn); if ok then __jvc_proxy.__payload=result end','  end)','end','__jvc_load()',
+ 'return setmetatable(__jvc_proxy,{__index=function(self,k) local p=rawget(self,"__payload"); if p~=nil then return p[k] end; return function(...) local q=rawget(self,"__payload"); if q and type(q[k])=="function" then return q[k](...) end end end,__call=function(self,...) local p=rawget(self,"__payload"); if type(p)=="function" then return p(...) end; return p end})',''].join('\n')}
 function laRepoFiles(fileName,patched,repo,luaType){
  var orig=laBaseName(fileName)+'.lua',worker=laWorkerName(repo);
  var type=(luaType&&luaType.type)||laDetectType(fileName,patched).type;
@@ -951,7 +879,7 @@ function la(){
  +'<div><div class="kmlab">Secret (optional, never stored)</div><input id="lasecret" type="password" placeholder="Optional — adds MD5 token check" autocomplete="off"></div></div>'
  +'<div class="kmgrid2" style="margin-top:14px"><div><div class="kmlab">Brand name</div><input id="labrand" value="JVC HAMSE CHEATS" autocomplete="off"></div>'
  +'<div><div class="kmlab">Contact</div><input id="lacontact" value="@hamsecheatsvip" autocapitalize="none" autocomplete="off"></div></div>'
- +'<button class="big" data-a="laconnect">'+I('key')+'Connect to My Key</button>'
+ +'<button class="big la-connect" data-a="laconnect">'+I('key')+'Connect to My Key</button>'
  +'<button class="big" data-a="laan" style="background:linear-gradient(135deg,#30d158,#64d2ff)">'+I('scan')+'Analyze</button>'
  +'<div class="row"><button class="btn" data-a="lacopy">Copy report</button><button class="btn red" data-a="laclear">Clear</button></div>'
  +'<div style="height:14px"></div><div class="kmlab">Search in code</div><input id="lasearch" placeholder="Search..." autocapitalize="none" style="margin-bottom:6px"><div id="lasearchres"></div>'
