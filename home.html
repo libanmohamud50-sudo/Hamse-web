@@ -578,7 +578,7 @@ function laGate(game,secret){
 " if t and t.AddTimer then t.AddTimer(__JVC_CFG.recheckEvery,function() __JVC.Tick() end) end end)",
 "__jvc_notify('JVC HAMSE CHEATS - Enter your key to sign in.')",
 "do local k=(type(_G.JVC_HAMSE_KEY)=='string' and _G.JVC_HAMSE_KEY) or __jvc_saved_key()",
-" if k then __jvc_verify(k,false) elseif type(_G.JVCHamseKeyPrompt)=='function' then pcall(_G.JVCHamseKeyPrompt,function(v) if type(v)=='string' and v~='' then __jvc_verify(v,false) end end) end end",
+" if k then __jvc_verify(k,false) elseif type(_G.JVCHamseKeyPrompt)=='function' then pcall(_G.JVCHamseKeyPrompt,function(v) if type(v)=='string' and v~='' then __jvc_verify(v,false) end end) else __jvc_notify('No saved key found. Call JVCHamseLogin(key) with your key.') end end",
 ];
  return L.join('\n');
 }
